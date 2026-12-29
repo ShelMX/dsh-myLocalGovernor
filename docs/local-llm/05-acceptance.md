@@ -1,11 +1,13 @@
 # 05. Приёмка (AC-01…AC-39)
 
-**Статус:** v1.0.2, часть плана; ожидает утверждения. **Роль:** 39 проверяемых критериев M1–M7.
+**Статус:** v1.1, часть плана; утверждён пользователем 2026-12-29. **Роль:** 39 проверяемых критериев M1–M7.
 
 <!-- block:begin id="acceptance.list" -->
 ## Критерии
 
 **Правило:** каждый AC закрывается fake-тестом + артефактом; «окно» — живой прогон в согласованном окне; author не верифицирует свой результат.
+
+**Living document:** план приёмки/тестов — живой; критерии можно добавлять/менять по ходу разработки, версия обновляется. Текущий набор — AC-01…AC-39.
 
 | AC | Критерий |
 |---|---|
@@ -20,7 +22,7 @@
 | AC-09 | `acquire_set` при нехватке — атомарный отказ, ни одна модель не загружена частично |
 | AC-10 | Тяжёлая chat + sidecar в измеренном бюджете или BUSY; статус показывает держателей и сумму |
 | AC-11 | Warm выгружается по TTL/давлению; движок не выгружает раньше; клиентский `keep_alive` не пробрасывается |
-| AC-12 | Effective DSH row (timeouts/retry); 305 с + heartbeat проходит, без heartbeat — TIMEOUT ~300 с; SSE/tools/vision; retry не повторяет prefill; subagent-тест по A-11: default — та же модель, другая тяжёлая — только по решению пользователя |
+| AC-12 | Effective DSH row (timeouts/retry); 305 с + heartbeat проходит, без heartbeat — TIMEOUT ~300 с; SSE/tools/vision; retry не повторяет prefill; subagent-тест по A-11 (решено): default — та же модель, что parent; override субагента разрешён как исключение (напр., cloud parent + local) |
 | AC-13 | Home patch sync идемпотентен; чужие entries/`!!js` сохранены; дубль/сбой — abort+бэкап; HMR (где доступен)/reload |
 | AC-14 | Без токена/чужой Origin/non-loopback отказ; права 0600/0700; body 2 MiB; image — effective/A/B; sentinel не в логах |
 | AC-15 | kill -9/restart: active эфемерен, suspended auto-restore, warm не восстанавливается, orphan/foreign корректны; engine unavailable |
@@ -42,7 +44,7 @@
 | AC-31 | Safety horizon: Ollama keep_alive, llama-swap TTL (копия/порт), LM Studio explicit load; governor выгружает по своему TTL; прод `ttl:900` не тронут |
 | AC-32 | Права 0600/0700; body 2 MiB; image по A/B/effective; UI-confirm при active lease; типизированные ошибки |
 | AC-33 | Sentinel промпта/изображения/Authorization/ключа/имени модели не в логах/трейсах/артефактах; токен не в renderer |
-| AC-34 | Foreign считается один раз; reserved не удваивает protected/predicted; warm evictable; unit-кейсы (a)–(g) — `02-architecture.md` `arch.admission`, включая 17,76−margin=1 и Muse/Flint; внешний `:8081` может вытеснить (A-11) |
+| AC-34 | Foreign считается один раз; reserved не удваивает protected/predicted; warm evictable; unit-кейсы (a)–(g) — `02-architecture.md` `arch.admission`, включая 17,76−margin=1 и Muse/Flint; внешний `:8081` может вытеснить, пока не изолирован по выбору пользователя (A-11) |
 | AC-35 | Engine unavailable при acquire/mid-stream → `ENGINE_UNAVAILABLE`/503; UI-статус; после подъёма OK; orphan нет |
 | AC-36 | Soak: длинный стрим/TTL/acquire-release; Fermion stop/PGID/RAM/лицензия; version pin/upgrade probe |
 | AC-37 | Старые сессии/удалённые id — явная ошибка/404/409; auto-fallback на другую модель отсутствует |

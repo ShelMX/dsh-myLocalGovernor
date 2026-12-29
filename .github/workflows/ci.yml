@@ -18,6 +18,8 @@ jobs:
       - name: secret scan
         run: python3 scripts/repo_secret_scan.py .
       - name: python syntax
-        run: python3 -m py_compile scripts/repo_secret_scan.py scripts/check_docs.py
+        run: python3 -m py_compile scripts/repo_secret_scan.py scripts/check_docs.py scripts/qwen4_bakeoff.py scripts/qwen4_suite_check.py
+      - name: qwen suite check
+        run: python3 scripts/qwen4_suite_check.py
       - name: documentation checks
         run: python3 scripts/check_docs.py .

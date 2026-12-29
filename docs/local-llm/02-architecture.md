@@ -1,6 +1,6 @@
 # 02. Архитектура
 
-**Статус:** v1.0.2, часть плана; ожидает утверждения. **Роль:** как устроен governor-first контур.
+**Статус:** v1.1, часть плана; утверждён пользователем 2026-12-29. **Роль:** как устроен governor-first контур.
 
 <!-- block:begin id="arch.components" -->
 ## Компоненты и поток
@@ -46,9 +46,9 @@
 
 - **Metal измерен: 17,76 GiB (18186,2 MiB)**; RAM 24 ГБ. Margins 2 GiB RAM / 1 GiB Metal — стартовые defaults до калибровки, не жёсткий потолок.
 - **Muse ~17,3 GiB @262K q8 [Г] известна рабочей [Ф]; E1a — тоже.** Это calibration evidence, поэтому `metal_margin` не должен отвергать известную рабочую конфигурацию.
-- **E1-H готовит evidence и рекомендацию по margin; менять margin/исключение может только пользователь через AP-09.** До AP-09 новые конфигурации fail-closed; известные рабочие — только по записанному calibration exception.
-- Числовой кейс: `17,76 − 1,0 = 16,76`; Muse 17,3 — допускается как известная рабочая; Flint 16,9 — fail-closed. CPU-placement освобождает Metal, но не RAM; одна тяжёлая модель; после загрузки RSS/Metal сверяются с прогнозом (+10% → стоп/reconcile).
-- **Unit-кейсы (a)–(g):** (a) foreign входит в `available` один раз и не убивается; (b) hot-set-resident (reserved warm) входит в `own_protected`, не дублируется в `own_warm_evictable`/`reserved_new`; (c) граница: запрос ровно `free_for_new` проходит, `+1 GiB` — отказ; (d) превышение прогноза >10% после загрузки блокирует дальнейшие загрузки → стоп/reconcile; (e) нерезервированный `warm` вытесняется до TTL, reserved warm защищён; (f) `usable=100, protected=20, warm=30, foreign=10 → free_for_new=70`, 71 отклоняется; (g) `17,76 − margin=1 = 16,76`: Muse 17,3 — известная рабочая (calibration exception), Flint 16,9 — fail-closed. Внешний `:8081` может вытеснить (A-11).
+- **E1-H калибрует `metal_margin` по evidence — внутренний prerequisite, не пользовательский gate (AP-09 снят).** E1b/E1c могут идти после калибровки; до калибровки новые конфигурации fail-closed; известные рабочие — по calibration exception.
+- Числовой кейс при `margin=1`: `17,76 − 1,0 = 16,76`; Muse 17,3 — допускается как известная рабочая; Flint 16,9 — fail-closed до калибровки. CPU-placement освобождает Metal, но не RAM; одна тяжёлая модель; после загрузки RSS/Metal сверяются с прогнозом (+10% → стоп/reconcile).
+- **Unit-кейсы (a)–(g):** (a) foreign входит в `available` один раз и не убивается; (b) hot-set-resident (reserved warm) входит в `own_protected`, не дублируется в `own_warm_evictable`/`reserved_new`; (c) граница: запрос ровно `free_for_new` проходит, `+1 GiB` — отказ; (d) превышение прогноза >10% после загрузки блокирует дальнейшие загрузки → стоп/reconcile; (e) нерезервированный `warm` вытесняется до TTL, reserved warm защищён; (f) `usable=100, protected=20, warm=30, foreign=10 → free_for_new=70`, 71 отклоняется; (g) `17,76 − margin=1 = 16,76`: Muse 17,3 — известная рабочая (calibration exception), Flint 16,9 — fail-closed. Внешний `:8081` может вытеснить, пока не изолирован по выбору пользователя (A-11).
 <!-- block:end id="arch.admission" -->
 
 <!-- block:begin id="arch.dsh" -->
@@ -67,7 +67,7 @@
 
 - Governor слушает только loopback/Unix; сокет `0600`, каталог `0700`; chat/admin-токены разделены (admin `0600`, chat — credential store); чужой Origin/не-loopback отклоняются; тела, изображения, заголовки и секреты не логируются.
 - JSON ≤2 MiB; image-лимиты — по A/B (до решения effective пересечение); UI/admin и launchd — только через Host; при active lease — подтверждение; внешние движки не убиваются, foreign видимы.
-- **Ollama loopback + CORS llama-swap выполнены** (security-hardening); firewall — отложен, UI/launchctl и право governor старт/стоп Ollama/LM Studio — открыты (A-07). LM Studio логи — низкий приоритет.
+- **Ollama loopback + CORS llama-swap выполнены** (security-hardening); A-07 принят с ограничениями: firewall off/deferred — принятый риск; UI/launchctl и право governor старт/стоп Ollama/LM Studio — по плану; LM Studio DEBUG-логи — низкий приоритет.
 - Детали: security-hardening-2026-12-28.md, baseline-2026-12-28.md.
 <!-- block:end id="arch.security" -->
 
@@ -81,9 +81,9 @@
 <!-- block:end id="arch.roles" -->
 
 <!-- block:begin id="arch.defaults" -->
-## Проектные дефолты A-04a, A-10, A-11 (на утверждение)
+## Дефолты и правила (A-04a, A-11; A-10 — внутренняя процедура)
 
-- **A-04a (резерв sidecar):** резервируется измеренный минимум sidecar (decision/embedding/память; reflex — только при возврате); остальное — оппортунистически; при нехватке пользователь выбирает BUSY / меньше ctx / гибрид. Цифры A-04b — после T-14 evidence (M5).
-- **A-10 (изоляция тестов и live-окон):** T-04a — bundled CLI + temp `DSH_HOME`; T-04b — Desktop только с изолированным `userData` + отдельным GUI-портом или согласованным окном; `DSH_HOME` сам Desktop не изолирует; каждое окно — отдельное «да».
-- **A-11 (субагенты и внешний `:8081`):** default субагент использует ту же модель, что parent; другая тяжёлая модель — только по решению пользователя; внешние прямые клиенты, включая llama-swap `:8081`, могут вытеснить модель, маршрутизируемую governor; изолировать `:8081` — только если пользователь выберет. AC-12/AC-34 ссылаются на A-11; A-11 — отдельный открытый вопрос в [decision-log](../decision-log.md), не в approval v1.0.2.
+- **A-04a (резерв sidecar — настройка потребителя):** «резерв vs оппортунистически» задаётся **на каждого потребителя**, не глобально; default — оппортунистически; потребителю можно настроить резерв измеренного минимума sidecar (decision/embedding/память; reflex — лишь пример, не глобальная политика). При нехватке выбор BUSY / меньше ctx / гибрид — за пользователем. Цифры A-04b — после T-14 evidence (M5).
+- **A-10 (внутренняя процедура тестирования, не вопрос пользователя и не ADR):** T-04a — bundled CLI + temp `DSH_HOME`; T-04b — Desktop только с изолированным `userData` и отдельным GUI-портом или в явно одобренном окне; `DSH_HOME` сам Desktop не изолирует; каждое живое окно — отдельное подтверждение.
+- **A-11 (политика субагентов и внешний `:8081`) — решено пользователем:** default субагент использует ту же модель, что parent (несколько потоков на одной модели); override субагента разрешён как исключение (например, cloud parent + local subagents); внешние прямые клиенты llama-swap `:8081` могут вытеснять модели, маршрутизируемые governor, пока `:8081` не изолирован по выбору пользователя; изоляция — только если пользователь выберет. AC-12/AC-34 — по этой политике.
 <!-- block:end id="arch.defaults" -->

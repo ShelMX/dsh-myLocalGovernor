@@ -1,6 +1,6 @@
 # 01. Цели и границы
 
-**Статус:** v1.0.2, часть плана; ожидает утверждения пользователем. **Роль:** зачем существует контур и что считается успехом.
+**Статус:** v1.1, часть плана; утверждён пользователем 2026-12-29. **Роль:** зачем существует контур и что считается успехом.
 
 <!-- block:begin id="goals.vision" -->
 ## Видение
@@ -15,9 +15,9 @@
 - **S2. Плагины и скрипты:** `local_llm_run|models|decide|unload`, socket-op `embed`, Host-service, `scripts/local_llm.py`, `local_model_door.py` работают через ядро; legacy-ops сохранены; `unload` снимает только своё; общие `_evict_others`/unload-all удалены.
 - **S3. Аренды:** `active/job/warm`, `acquire_set`, TTL, приоритеты, hot-наборы, opt-in `suspended`+restore и типизированный отказ; active не прерывается в периметре governor; внешние клиенты могут вытеснить — граница видна; foreign не убиваются.
 - **S4. Память:** есть замеренная таблица resident/RAM/Metal/ctx; тяжёлая модель и sidecar укладываются в бюджет или получают BUSY/ограничение контекста; нет OOM и неуправляемого swap.
-- **S5. Безопасность:** loopback/`0600`–`0700`, chat/admin-токены разделены, chat-токен в DSH credential store, чужой Origin отклонён, JSON ≤2 MiB, image-лимиты — по A/B (T-04a/ADR A-12; до решения фактическое эффективное пересечение), секреты и тела не в логах; Ollama loopback + CORS llama-swap выполнены; firewall/UI/start-stop открыты.
+- **S5. Безопасность:** loopback/`0600`–`0700`, chat/admin-токены разделены, chat-токен в DSH credential store, чужой Origin отклонён, JSON ≤2 MiB, image-лимиты — по A/B (T-04a/ADR A-12; до решения фактическое эффективное пересечение), секреты и тела не в логах; Ollama loopback + CORS llama-swap выполнены; A-07 принят с ограничениями: firewall off/deferred — принятый риск, UI/launchctl/start-stop — по плану; LM Studio DEBUG-логи — низкий приоритет.
 - **S6. Миграция:** фаза 0 на :8790 при живом bridge :8080 подписана до switch; bridge выключен после; старые route удалены после приёмки и отдельного «да»; backup/manifest и проверенный rollback; Ollama/LM Studio и внешние клиенты работают.
-- **S7. Эксплуатация:** один launchd-экземпляр; UI показывает статус/аренды/потребителей и управляет только службой governor; артефакты, тесты и документация актуальны; у канонического кода есть git.
+- **S7. Эксплуатация:** один launchd-экземпляр; UI показывает статус/аренды/потребителей и управляет только службой governor; артефакты, тесты и документация актуальны; канонический код — в [ShelMX/dsh-myLocalGovernor](https://github.com/ShelMX/dsh-myLocalGovernor) (наполняется).
 <!-- block:end id="goals.success" -->
 
 <!-- block:begin id="goals.boundaries" -->

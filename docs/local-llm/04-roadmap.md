@@ -1,13 +1,13 @@
 # 04. Дорожная карта
 
-**Статус:** v1.0.2, часть плана; ожидает утверждения. **Роль:** порядок работ, ворота и глоссарий ID; без WBS-таблиц.
+**Статус:** v1.1, часть плана; утверждён пользователем 2026-12-29. **Роль:** порядок работ, ворота и глоссарий ID; без WBS-таблиц.
 
 <!-- block:begin id="roadmap.milestones" -->
 ## Вехи M0–M8
 
 | Веха | Цель | DoD / выход | Зависит |
 |---|---|---|---|
-| **M0** | Решения, baseline, изоляция, протокол замеров, QA | Baseline/версии/диски; v1-freeze + backup + restore-drill; T-04a/T-04b; T-08 protocol; T-16 home-patch probe; QA-gate; прод-профиль не изменён | — |
+| **M0** | Решения, baseline, изоляция, протокол замеров, QA | Baseline/версии/диски; v1-freeze + backup + restore-drill; T-04a/T-04b; T-08 protocol; T-16 home-patch probe; QA-gate; repo populated (git); прод-профиль не изменён | — |
 | **M1** | Каркас governor в dev: launchd, single-instance, legacy socket/ops, `/health`, `/status`, `/v1/models` (chat-only), fake SSE | Один PID из launchd; нет автоспавна в v2/dev; старые ops; SSE+status/models/ping не блокируют друг друга (lease-concurrency — M2); contract/QA | M0 |
 | **M2** | Lease/TTL-планировщик: instance/lease, acquire_set, idempotency, queue/aging, suspend/restore, unload, admission | Fake-тесты состояний/переходов; active не убивается; warm вытесняется до TTL; suspended auto-restore; multi-lease/idempotency; `/status` держатели; старые тесты переклассифицированы | M1 |
 | **M3** | Inference API и адаптеры: llama-swap (llama.cpp+Fermion), Ollama, LM Studio; chat/decision/embedding; placement; TTL | Fixtures/parity; live smoke в окнах; все 19 DSH-exposed записей измерены по T-08/M3-T03; T-15 (Fermion stop/PGID/лицензия) до экспозиции Neutrino; baseline старого стека до изменений; `contextWindow` из SLO; непомеренное не expose | M1, M2 |
@@ -37,11 +37,11 @@
 
 | ID | Задача | Владелец | Выход / ворота |
 |---|---|---|---|
-| **E1-H** | Guard/протокол для Strata/LiteRT + evidence и **рекомендация** по `metal_margin` (не изменение) | tester/QA | Self-test, процессы/порты/PID-PGID, атрибуция RSS/Metal, one-heavy, stop/cleanup; **AP-09**; никакое окно E1b/E1c до E1-H + AP-09; E1a — существующий guard |
-| **E1** | Qwen4 bake-off трёх конфигураций; оставить одну | tester/QA | AP-01/AP-02/AP-03 (скачивание/окна), E1-H + AP-09; матрица и DoD — [протокол](../qwen4-bakeoff-plan-2026-12-28.md); победитель — AP-08; E1a baseline |
-| **E2** | Flint v1.1: цель **262 144**; UD-Q2_K_XL+q4 ≈16,90 GiB; alt UD-IQ2_XXS+q8 ≈17,05 | tester/QA | После E1; AP-05; E1-H + AP-09 (margin ≤0,86 GiB, Muse ~17,3 → фактически ≤0,46, или exception); замер; не утверждать fit; 231K/192K/128K — только после failure и явного выбора, никогда silent downscale; q4 KV caveat [Г] |
+| **E1-H** | Guard/протокол для Strata/LiteRT + калибровка `metal_margin` по evidence (внутренний prerequisite, не AP-09) | tester/QA | Self-test, процессы/порты/PID-PGID, атрибуция RSS/Metal, one-heavy, stop/cleanup; E1b/E1c идут после E1-H-калибровки; E1a — существующий guard |
+| **E1** | Qwen4 bake-off трёх конфигураций; оставить одну | tester/QA | AP-01/AP-02/AP-03 granted (окна E1 — выполнены/идут по grant; A-10 — для DSH Desktop-окон); E1-H калибровка (не AP-09); матрица/расширенные тесты (cold/warm, контекст, диск, ресурсы; RU+EN понимание/код/структурированные/анализ) — [протокол](../qwen4-bakeoff-plan-2026-12-28.md); проигравшие — архив на `/Volumes/120` (37 GiB свободно; два Qwen ~50 GiB могут не влезть), если влезает, без удаления; победитель — AP-08; E1a baseline |
+| **E2** | Flint v1.1: цель — максимально достижимый контекст к **262 144** (~200K приемлемо); UD-Q2_K_XL+q4 ≈16,90 GiB; alt UD-IQ2_XXS+q8 ≈17,05 | tester/QA | После E1; AP-05; E1-H калибровка (не AP-09; margin ≤0,86 GiB, Muse ~17,3 → фактически ≤0,46); замер; отчёт о достигнутом; **не утверждать fit/256K без замера**; без silent downscale; keep/remove — AP-08; q4 KV caveat [Г] |
 | **E3** | MedGemma 2 26B-A4B Q3 + mmproj | tester/QA | После E1; AP-06; HAI-DEF gated; **128K принят**; 256K не требовать; не drop-in замена 8B |
-| **E4** | New candidate studies: MiMo 9B — P2 light (after E1; measure); d1-omni — decision A/B; Mistral 5 Nano — reject/watch | researcher → tester | Scout готов ([model-scout](../model-scout-2026-12-29.md)); SCOUT-1 — подтверждение пользователя; без скачивания/окон до отдельного «да»; MiMo после E1; d1 A/B vs d3.1-nano/kev (JevBench + проектные fixtures); Mistral — только watch streaming |
+| **E4** | Оценка движка + study: MiMo 9B (Ollama vs llama.cpp/MLX и др.) + замер; d1-omni:600m (Ollama/llama.cpp/LM Studio/vendor `/v1/systemone`) + A/B | researcher → tester | SCOUT-1 решён: MiMo 9B и d1-omni приняты для study/engine eval; [model-scout](../model-scout-2026-12-29.md); без скачивания/окон до отдельного «да»; MiMo после E1; d1 A/B vs d3.1-nano/kev (JevBench + проектные fixtures); дешёвый эксперимент, не дефолт |
 <!-- block:end id="roadmap.tracke" -->
 
 <!-- block:begin id="roadmap.mvp" -->
@@ -64,6 +64,6 @@
 ## Тесты и QA
 
 - [measurement-protocol.md](../measurement-protocol.md) — T-08, guard, stop/cleanup, окна; QA-каркас/матрица AC — артефакты M0 (`docs/test-architecture.md`, `docs/ac-matrix.md`, планируются).
-- 39 AC — [05-acceptance.md](05-acceptance.md); каждый закрывается fake-тестом + артефактом; «окно» — live-прогон. Verifier/reviewer независимы; author не верифицирует свой результат.
+- 39 AC на v1.1 — [05-acceptance.md](05-acceptance.md) (живой документ: AC можно добавлять/менять); каждый закрывается fake-тестом + артефактом; «окно» — live-прогон. Verifier/reviewer независимы; author не верифицирует свой результат.
 - Живые загрузки — только в согласованном окне; одна тяжёлая; cleanup proof; секреты/тела не логируются.
 <!-- block:end id="roadmap.qa" -->

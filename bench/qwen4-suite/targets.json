@@ -1,0 +1,97 @@
+{
+  "schema": "qwen4-targets/v1",
+  "version": "1.0.0",
+  "created": "2026-12-29",
+  "notes": "Three configurations of the same Qwen4-35B-A3B for the pre-registered bake-off. E1b/E1c fields marked null/placeholder MUST be filled from docs/install-evidence-2026-12-29.md, docs/e1b-e1c-launch-notes-2026-12-29.md and the E1-H extended guard before any E1b/E1c window. Nothing here starts/stops launchd services; lifecycle hooks only call the configured target unload API (api mode) or explicit start_cmd/stop_cmd passed by the window card (process mode, requires --allow-lifecycle-commands).",
+  "targets": {
+    "e1a": {
+      "label": "E1a current: Qwen4-35B-A3B UD-IQ2_S + Engram IQ4_NL lazy, llama.cpp via llama-swap, 262K q8 KV",
+      "base_url": "http://127.0.0.1:8080/v1",
+      "model": "qwen4-35b-a3b",
+      "api_key_env": null,
+      "chat_path": "/chat/completions",
+      "max_context_tokens": 262144,
+      "process_patterns": [
+        "llama-server.*Qwen4-35B-A3B"
+      ],
+      "lifecycle": {
+        "mode": "api",
+        "unload_url": "http://127.0.0.1:8081/api/models/unload",
+        "unload_body": {},
+        "running_url": "http://127.0.0.1:8081/running",
+        "allowed_running": [
+          "qwen4-35b-a3b"
+        ],
+        "ready_url": "http://127.0.0.1:8081/running",
+        "ready_contains": "qwen4-35b-a3b",
+        "timeout_s": 120
+      },
+      "lifecycle_documented": true,
+      "disk_paths": [
+        "models/qwen4"
+      ],
+      "cache_paths": [
+        "models/qwen4/.cache"
+      ],
+      "license_allows_local": true,
+      "license_note": "Qwen4 weights per model card (Apache-2.0, record exact card at window); llama.cpp MIT; llama-swap MIT.",
+      "notes": "Baseline E1a may run on the existing guard (measure_guard v1.0.0) before E1-H is finished. Unload is allowed only if /running equals allowed_running (foreign models block it)."
+    },
+    "e1b": {
+      "label": "E1b: Qwen4-35B-A3B GSQ-RCO IQ3_XXS + Strata-Metal t1/t3 (~26.2 GiB incl. PLE/vision/draft; +12-16 GiB SSD cache for 512K/1M)",
+      "base_url": "http://127.0.0.1:10101/v1",
+      "model": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
+      "api_key_env": null,
+      "chat_path": "/chat/completions",
+      "max_context_tokens": 1048576,
+      "process_patterns": [],
+      "lifecycle": {
+        "mode": "process",
+        "stop_cmd": null,
+        "start_cmd": null,
+        "start_cmd_hint": "per docs/e1b-e1c-launch-notes-2026-12-29.md (Strata presets run.sh start --mode t1); fill exact argv after install",
+        "ready_url": null,
+        "ready_contains": null,
+        "timeout_s": 600,
+        "note": "E1-H guard v1.1.0 is ready (strata profile; port 10101). Cold requires --allow-lifecycle-commands plus exact stop_cmd/start_cmd from the window card; keep commands in the wrapped command's process group (no setsid/new session/launchd). Until commands are filled cold is unavailable and the speed gate cannot pass."
+      },
+      "lifecycle_documented": false,
+      "disk_paths": [
+        "models/qwen4-gsq"
+      ],
+      "cache_paths": [
+        "models/qwen4-strata-cache"
+      ],
+      "license_allows_local": null,
+      "license_note": "Base weights GSQ-RCO IQ3_XXS (model card Apache-2.0); Strata-Metal runtime license/version/SHA-256 must be recorded by installer/E1-H before the window.",
+      "notes": "Not installed/verified at suite authoring time (weights still downloading at 2026-12-29 ~14:12). base_url/port 10101 and model id are research defaults; fill ready_url/process_patterns/disk/cache paths/start-stop/license from install evidence. E1-H guard v1.1.0 is ready (strata profile); requires separate user yes per window."
+    },
+    "e1c": {
+      "label": "E1c: Qwen4 LiteRT-LM Q3 (single 24.9 GB file; 14.1 GiB GPU; 256K default / 1M max)",
+      "base_url": "http://127.0.0.1:9379/v1",
+      "model": null,
+      "api_key_env": null,
+      "chat_path": "/chat/completions",
+      "max_context_tokens": 1048576,
+      "process_patterns": [],
+      "lifecycle": {
+        "mode": "process",
+        "stop_cmd": null,
+        "start_cmd": null,
+        "start_cmd_hint": "per docs/e1b-e1c-launch-notes-2026-12-29.md; fill exact argv after install",
+        "ready_url": null,
+        "ready_contains": null,
+        "timeout_s": 600,
+        "note": "E1-H guard v1.1.0 is ready (litert profile; default port 9379). Cold requires --allow-lifecycle-commands plus exact stop_cmd/start_cmd from the window card; keep commands in the wrapped command's process group (no setsid/new session/launchd). Until commands are filled cold is unavailable and the speed gate cannot pass."
+      },
+      "lifecycle_documented": false,
+      "disk_paths": [
+        "models/qwen4-litert"
+      ],
+      "cache_paths": [],
+      "license_allows_local": null,
+      "license_note": "Verify LiteRT-LM runtime and weights license/version/SHA-256 after install (not yet verified).",
+      "notes": "Not installed/verified at suite authoring time. base_url uses the documented LiteRT-LM 0.21.0 serve default port 9379; model id/ready_url/process_patterns/disk paths must come from install evidence. Requires separate user yes per window; E1-H guard v1.1.0 is ready."
+    }
+  }
+}

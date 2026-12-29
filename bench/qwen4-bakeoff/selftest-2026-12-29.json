@@ -1,0 +1,180 @@
+{
+  "schema": "qwen4-bakeoff-selftest/v1",
+  "version": "1.0.0",
+  "generated_at": "2026-12-29T14:26:52+03:00",
+  "purpose": "Mechanical self-test of scripts/qwen4_bakeoff.py against a local fake OpenAI-compatible server; no heavy/local model was loaded, no services/profile/launchd touched.",
+  "environment": {
+    "python": "3.13.13",
+    "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+    "mac_ver": "26.5.2"
+  },
+  "fake_endpoint": "http://127.0.0.1:58361",
+  "run_dir": "bench/qwen4-bakeoff/selftest-2026-12-29/selftest/20261229T142650-fa84",
+  "suite_check": {
+    "tasks": 32,
+    "by_language": {
+      "ru": 16,
+      "en": 16
+    },
+    "by_category": {
+      "understanding": 8,
+      "coding": 8,
+      "structured": 8,
+      "analysis": 8
+    },
+    "by_type": {
+      "rubric": 10,
+      "deterministic": 22
+    },
+    "language_category": {
+      "en/analysis": 4,
+      "en/coding": 4,
+      "en/structured": 4,
+      "en/understanding": 4,
+      "ru/analysis": 4,
+      "ru/coding": 4,
+      "ru/structured": 4,
+      "ru/understanding": 4
+    },
+    "rubric_criteria": 43,
+    "long_context": {
+      "probes": 4,
+      "pids": [
+        "LC-EN-E",
+        "LC-EN-L",
+        "LC-RU-E",
+        "LC-RU-L"
+      ]
+    }
+  },
+  "assertions": [
+    {
+      "name": "suite_check_real",
+      "passed": true,
+      "detail": "tasks=32; errors=[]"
+    },
+    {
+      "name": "suite_check_selftest",
+      "passed": true,
+      "detail": "errors=[]"
+    },
+    {
+      "name": "run_completed",
+      "passed": true,
+      "detail": "status=completed notes=[]"
+    },
+    {
+      "name": "tasks_run",
+      "passed": true,
+      "detail": "n=8"
+    },
+    {
+      "name": "deterministic_checks_pass",
+      "passed": true,
+      "detail": "passed=7/7; fails=[]"
+    },
+    {
+      "name": "rubric_blind_recorded",
+      "passed": true,
+      "detail": "blind_id=25e9918fe053ce28"
+    },
+    {
+      "name": "quality_pending_until_judge",
+      "passed": true,
+      "detail": "{'score': None, 'pending_rubric': ['ST-RUBRIC-01'], 'deterministic_passed': 7, 'deterministic_total': 7, 'rubric_scored': 0}"
+    },
+    {
+      "name": "resource_sampler",
+      "passed": true,
+      "detail": "samples=4 peak={'rss_mib': 0.0, 'footprint_mib': 0.0, 'swap_delta_mib': 0.0, 'cpu_pct_matched': 0.0, 'max_pressure_level': 1, 'min_free_mib': 1058.3, 'min_available_mib': 14775.3, 'max_loadavg_1m': 3.85}"
+    },
+    {
+      "name": "stop_rule_a13_available",
+      "passed": true,
+      "detail": "idle_like=[[], [], [], []]; low_available_3x=[[], [], ['available_mib 400.0 < 512 (persisted 3 samples, threshold 3)']]"
+    },
+    {
+      "name": "stop_rule_a14_single_dip",
+      "passed": true,
+      "detail": "dip_sequence_triggers=[[], [], []]"
+    },
+    {
+      "name": "stop_rule_a14_available_persist",
+      "passed": true,
+      "detail": "available_3x=[[], [], ['available_mib 400.0 < 512 (persisted 3 samples, threshold 3)'], ['available_mib 400.0 < 512 (persisted 4 samples, threshold 3)']]"
+    },
+    {
+      "name": "stop_rule_a15_load_oscillation",
+      "passed": true,
+      "detail": "oscillation_triggers=[[], [], [], [], [], [], []]; warning_samples=7"
+    },
+    {
+      "name": "stop_rule_a15_available_persist",
+      "passed": true,
+      "detail": "available_below_512_3x=[[], [], ['available_mib 400.0 < 512 (persisted 3 samples, threshold 3)']]"
+    },
+    {
+      "name": "stop_rule_a15_swap_below_threshold",
+      "passed": true,
+      "detail": "swap_1161_6x=[[], [], [], [], [], []]"
+    },
+    {
+      "name": "stop_rule_a15_swap_persist",
+      "passed": true,
+      "detail": "swap_above_1536_3x=[[], [], ['swap_delta_mib 1600.0 > 1536 (persisted 3 samples, threshold 3)']]"
+    },
+    {
+      "name": "stop_rule_a14_pressure",
+      "passed": true,
+      "detail": "p2_triggers=[[], []]; warning_samples=2; p4_triggers=['pressure_level 4 >= 4 (critical, immediate)']"
+    },
+    {
+      "name": "stop_rule_a14_memfree_fallback",
+      "passed": true,
+      "detail": "memfree_fallback_3x=[[], [], ['memfree_pct 5.0 < 8 (persisted 3 samples, threshold 3)']]"
+    },
+    {
+      "name": "warm_perf_two_contexts",
+      "passed": true,
+      "detail": "warm={'512': 2, '1024': 3}"
+    },
+    {
+      "name": "cold_perf_two_cycles",
+      "passed": true,
+      "detail": "cold={'available': True, 'n_ok': 2, 'n_expected': 2, 'cold_first_token_s_median': 0.008, 'load_s_median': 0.005, 'reason': None}"
+    },
+    {
+      "name": "context_probes_verified",
+      "passed": true,
+      "detail": "verified=512 contexts={'512': (2, 2)}"
+    },
+    {
+      "name": "cleanup_passed",
+      "passed": true,
+      "detail": "{'started_iso': '2026-12-29T14:26:51+03:00', 'passed': True, 'method': 'api', 'checks': {'not_ready': True}, 'unload': {'ok': True, 'mode': 'api'}, 'finished_iso': '2026-12-29T14:26:51+03:00'}"
+    },
+    {
+      "name": "disk_measured",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "judge_pack_blind",
+      "passed": true,
+      "detail": "items=1"
+    },
+    {
+      "name": "verdicts_apply_roundtrip",
+      "passed": true,
+      "detail": "quality=100.0"
+    },
+    {
+      "name": "summarize_smoke",
+      "passed": true,
+      "detail": "None"
+    }
+  ],
+  "passed": true,
+  "failed": [],
+  "quality_after_fake_verdict": 100.0
+}

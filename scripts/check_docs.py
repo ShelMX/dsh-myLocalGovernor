@@ -47,12 +47,19 @@ REQUIRED = [
     "docs/local-llm/06-risks-open.md",
     "docs/decision-log.md",
     "docs/qwen4-bakeoff-plan-2026-12-28.md",
+    "docs/qwen4-test-suite-2026-12-29.md",
     "docs/measurement-protocol.md",
     "docs/model-scout-2026-12-29.md",
+    "docs/engine-eval-new-candidates-2026-12-29.md",
     "docs/research-mac-24gb-v3.md",
     "bench/model-matrix-2026-12-28.csv",
+    "bench/qwen4-suite/suite.json",
+    "bench/qwen4-suite/targets.json",
+    "bench/qwen4-bakeoff/selftest-2026-12-29.json",
     "scripts/repo_secret_scan.py",
     "scripts/check_docs.py",
+    "scripts/qwen4_bakeoff.py",
+    "scripts/qwen4_suite_check.py",
     "scripts/verify.sh",
     ".github/workflows/ci.yml",
 ]
@@ -177,6 +184,19 @@ def check_blocks(root: Path, problems: list[str]) -> None:
         text = nav.read_text(encoding="utf-8", errors="replace")
         for line in text.splitlines():
             if not line.startswith("| ["):
+                continue
+            target = ""
+            link = re.search(r"\]\(([^)\s]+)\)", line)
+            if link:
+                target = link.group(1)
+            target_uses_blocks = True
+            if target and not target.startswith(("http://", "https://", "#", "/")):
+                target_path = (nav.parent / target.split("#", 1)[0]).resolve()
+                if target_path.is_file():
+                    target_uses_blocks = "block:begin" in target_path.read_text(encoding="utf-8", errors="replace")
+            if not target_uses_blocks:
+                # The referenced document no longer declares blocks: its key-block list is stale,
+                # not a broken block reference. Link integrity is still checked separately.
                 continue
             for token in re.findall(r"`([a-z][a-z0-9_-]*\.[a-z0-9_.-]+)`", line):
                 if token not in ids:

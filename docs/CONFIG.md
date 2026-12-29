@@ -1,6 +1,6 @@
 # CONFIG — dsh-myLocalGovernor
 
-**Статус:** целевые параметры плана v1.0.2; план / M0, не реализовано.
+**Статус:** целевые параметры плана v1.1 (утверждён 2026-12-29); M0, не реализовано.
 **Назначение:** собрать в одном месте параметры, значения которых уже зафиксированы планом; подробности и открытые решения — в [главе 02](local-llm/02-architecture.md) и [журнале решений](decision-log.md).
 **Обновлён:** 2026-12-29.
 
@@ -37,7 +37,7 @@
 |---|---|---|
 | Формула | `usable = min(RAM − non_llm_base − ram_margin, Metal − metal_margin)` | доступная память для governor |
 | `ram_margin` | 2 GiB | стартовый запас RAM до калибровки |
-| `metal_margin` | 1 GiB | стартовый запас Metal; изменение — только решение пользователя (AP-09) |
+| `metal_margin` | 1 GiB | стартовый запас Metal; калибровка — E1-H (внутренний prerequisite, AP-09 снят); изменение — по evidence и явному решению |
 | Metal-бюджет | 17,76 GiB (18186,2 MiB) | измеренное значение на целевом срезе 24 ГБ; не настройка |
 | Одна тяжёлая модель | всегда | вторая тяжёлая модель/процесс — немедленный STOP |
 | Проверка прогноза | +10 % после загрузки | превышение RSS/Metal → стоп загрузок и reconcile |
@@ -54,6 +54,32 @@
 | `engine_ttl` (llama-swap) | 900 с | TTL движка до M7; клиентский TTL governor не наследует |
 | TTL аренд | не определено планом | задаёт governor; `warm` истекает по idle-времени, `job` — по renew/expiry |
 | Допуск очереди | `BUSY`, `QUEUE_TIMEOUT`, `ENGINE_*`, `LEASE_*` | типизированные ошибки; `Retry-After` только для retryable |
+
+## Политики v1.1
+
+| Параметр | Значение по умолчанию (план) | Смысл |
+|---|---|---|
+| Резерв sidecar (A-04a) | на каждого потребителя; default — оппортунистически | резерв измеренного минимума decision/embedding/память можно включить конкретному потребителю; при нехватке выбор BUSY / меньше ctx / гибрид — за пользователем |
+| Модель субагента (A-11) | та же, что у parent | override субагента разрешён как исключение (например, cloud parent + local subagents) |
+| Внешний `:8081` | может вытеснять модель governor | изоляция порта — только по выбору пользователя; граница видима |
+| Архив проигравших Qwen | `/Volumes/120`, если влезает (37 GiB свободно) | удаление — только отдельным «да» (AP-04) |
+
+## Bake-off и stop-правила (протокол v1.1.3)
+
+Это параметры протокола и harness; живых прогонов качества ещё нет. Guard `scripts/measure_guard.py` остаётся внутренним артефактом проекта и в репозиторий не входит.
+
+| Параметр | Значение | Смысл |
+|---|---|---|
+| Suite | `bench/qwen4-suite/suite.json` | 32 задачи (16 RU / 16 EN; 22 deterministic + 10 rubric); 4 long-context probe × 3 контекста; performance probes |
+| Targets | `bench/qwen4-suite/targets.json` | три конфигурации Qwen4-35B-A3B: E1a текущая, E1b Strata, E1c LiteRT |
+| Harness | `scripts/qwen4_bakeoff.py` | stdlib; только loopback по умолчанию; `--check-only`, `--dry-run`, `--self-test`, прогон и судейство |
+| Проверка suite | `scripts/qwen4_suite_check.py` | схема, 32 задачи, баланс RU/EN, рубрики, probes, scoring |
+| `available_mib` stop | `< 512 MiB`, 3 последовательных сэмпла (A-13/A-15) | `free_mib` — только диагностика |
+| `swap_delta_mib` stop | `> 1536 MiB` от baseline окна, 3 последовательных (A-15) | одиночное превышение записывается |
+| `memory_pressure` | уровень ≥ 4 (critical) — немедленный STOP; 2 (warning) записывается (A-14) | fallback `memfree_pct < 8%` — 3 последовательных |
+| `stop_persistence` | 3 (min 1) | one-heavy, foreign-heavy и preflight — немедленно |
+| Ожидаемые порты | Strata-Metal `:10101`, LiteRT-LM `:9379` (конфигурируются) | `--expected-port`/config; любой listening-порт PID фиксируется |
+| Контексты | 4K / 32K / 262K обязательны; 512K / 1M exploratory | cold start на 32K × 2 цикла; только verified max context в scoring |
 
 ## Секреты
 

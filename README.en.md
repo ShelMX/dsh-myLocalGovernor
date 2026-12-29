@@ -10,13 +10,13 @@ A governor-first local LLM runtime for DSH on macOS: one owner of model residenc
 
 **Contents:** [Status and platforms](#status-and-platforms) · [Features](#features) · [Diagram](#diagram) · [Installation](#installation) · [Configuration](#configuration) · [Dependencies](#dependencies) · [Security](#security) · [Development](#development) · [Releases](#releases) · [Limitations](#limitations) · [License](#license)
 
-> **Warning: this is not working software.** The repository contains the plan, protocols and research for stage M0. The governor code, plugin, installer and tests have not been written yet; everything below describes the target behaviour unless stated otherwise.
+> **Warning: this is not working software.** The repository contains plan v1.1 (approved by the user on 2026-12-29), protocols, research and a test suite for stage M0. The governor code, plugin, installer and tests have not been written yet; everything below describes the target behaviour unless stated otherwise.
 
 ## Status and platforms
 
 | Parameter | Value |
 |---|---|
-| State | plan / M0 (documents and protocols); no working software yet |
+| State | plan / M0; plan v1.1 approved by the user on 2026-12-29; no working software yet |
 | OS | macOS 14+ on Apple Silicon; target reference is 24 GB unified memory; documentation checks were run on macOS 26.5.2 |
 | DSH | Desktop 0.4.0-rc.1 (target; DSH is not required at stage M0) |
 | Runtime | Python 3.12 (planned; the documentation checks run on Python 3.11+) |
@@ -35,7 +35,7 @@ Target behaviour from the plan; none of these items is implemented or verified a
 | Memory admission | `usable = min(RAM − base − margin, Metal − margin)`; one heavy model at a time; after load the prediction is compared with actuals | unmeasured configurations are fail-closed |
 | Roles and hot sets | the client asks for a role; the governor picks the model, engine and placement; fallback returns `selected_model` | the hot-set reserve is protected, other `warm` models are evictable |
 | API kinds | chat over HTTP `/v1`; decision, embedding and rerank over a Unix socket | decision and embedding are not exposed to DSH |
-| Engine adapters | llama-swap (llama.cpp and Fermion-runner), Ollama, LM Studio | Strata-Metal, LiteRT-LM, MLX, native Fermion and rerank are gated M8 |
+| Engine adapters | llama-swap (llama.cpp and Fermion-runner), Ollama, LM Studio | Strata-Metal and LiteRT-LM are Qwen4 bake-off candidates (AP-01/02/03 granted); DSH exposure, MLX, native Fermion and rerank are gated M8 |
 | Secure by default | loopback and Unix socket, state directory `0700`, socket and admin token `0600`, separate chat/admin tokens, JSON ≤ 2 MiB | request bodies, images, headers and secrets are never logged |
 | Observability | `/health`, `/status`, a JSONL journal of leases and consumers | no request bodies and no token values |
 | Zero-downtime migration | a two-phase cutover while the old bridge is alive; rollback removes only our own insert | external clients are never killed; foreign loads are only displayed |
@@ -92,10 +92,11 @@ Not applicable at the plan stage: there is no dependency manifest and no install
 ```bash
 python3 scripts/repo_secret_scan.py .   # OK: секретов не найдено
 python3 scripts/check_docs.py .         # OK: docs checks passed
+python3 scripts/qwen4_suite_check.py     # suite check: 32 tasks
 bash scripts/verify.sh                  # all of the above: verify: OK
 ```
 
-CI — [`.github/workflows/ci.yml`](.github/workflows/ci.yml): secret scan, internal-name scan, documentation checks (required files, links, plan block markers, language switch). Release gates are the repository-formatting standard checklist (§9, an internal workspace document). The agent procedure is in [`AGENTS.md`](AGENTS.md); the document map is in [`docs/README.md`](docs/README.md).
+CI — [`.github/workflows/ci.yml`](.github/workflows/ci.yml): secret scan, internal-name scan, documentation checks (required files, links, plan block markers, language switch). Release gates are the repository-formatting standard checklist (§9, an internal workspace document). The agent procedure is in [`AGENTS.md`](AGENTS.md); the document map is in [`docs/README.md`](docs/README.md). Qwen4 bake-off: test design v1.1, suite and harness are in the repository; no quality runs or results yet.
 
 ## Releases
 
@@ -105,12 +106,12 @@ There are no releases or tags yet: a version number, a tag and a GitHub Release 
 
 ## Limitations
 
-- Not working software: only documents, protocols and documentation checks exist; there is no installer, plugin, daemon or code test suite.
-- No live model measurements were made for M0-T08; memory and speed numbers in the plan are estimates or historical observations and are marked as such in the text.
+- Not working software: the product is not implemented; the repository holds only documents, protocols, the bake-off test suite and harness, and documentation checks; there is no installer, plugin or daemon.
+- There are no Qwen4 bake-off quality results yet; memory and speed numbers in the plan are estimates or individual historical observations and are marked as such in the text.
 - The target platform is macOS 14+ on Apple Silicon with 24 GB; Linux, Windows and other memory sizes have not been verified.
 - An external client, including a direct call to llama-swap `:8081`, can evict a model; the `active` guarantee applies only inside the governor perimeter.
 - A 1M context, two heavy models at once and unmeasured hot sets on 24 GB are not promised; unmeasured configurations are rejected until calibration.
-- Strata-Metal, LiteRT-LM, MLX, native Fermion and rerank require a separate M8 decision; ComfyUI/diffusion is out of scope.
+- DSH exposure of Strata-Metal/LiteRT-LM, MLX, native Fermion and rerank require a separate M8 decision; ComfyUI/diffusion is out of scope.
 
 ## License
 
