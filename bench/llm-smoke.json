@@ -1,0 +1,226 @@
+{
+  "qwen4-35b-a3b": {
+    "cold": {
+      "status": 200,
+      "wall_s": 24.433,
+      "finish_reason": "stop",
+      "content": "OK",
+      "reasoning": "The user wants exactly \"OK\" and nothing else.",
+      "usage": {
+        "completion_tokens": 14,
+        "prompt_tokens": 32,
+        "total_tokens": 46,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 32,
+        "prompt_ms": 1729.403,
+        "prompt_per_token_ms": 54.04384375,
+        "prompt_per_second": 18.503495136761067,
+        "predicted_n": 14,
+        "predicted_ms": 781.852,
+        "predicted_per_token_ms": 60.14246153846154,
+        "predicted_per_second": 16.627187754204122,
+        "draft_n": 10,
+        "draft_n_accepted": 8
+      }
+    },
+    "warm": {
+      "status": 200,
+      "wall_s": 1.161,
+      "finish_reason": "stop",
+      "content": "OK",
+      "reasoning": "The user wants exactly \"OK\" and nothing else.",
+      "usage": {
+        "completion_tokens": 14,
+        "prompt_tokens": 32,
+        "total_tokens": 46,
+        "prompt_tokens_details": {
+          "cached_tokens": 28
+        }
+      },
+      "timings": {
+        "cache_n": 28,
+        "prompt_n": 4,
+        "prompt_ms": 473.875,
+        "prompt_per_token_ms": 118.46875,
+        "prompt_per_second": 8.441044579266684,
+        "predicted_n": 14,
+        "predicted_ms": 671.188,
+        "predicted_per_token_ms": 51.62984615384615,
+        "predicted_per_second": 19.36864187083202,
+        "draft_n": 10,
+        "draft_n_accepted": 8
+      }
+    }
+  },
+  "inkling-2-mini": {
+    "cold": {
+      "status": 200,
+      "wall_s": 5.713,
+      "finish_reason": "length",
+      "content": "",
+      "reasoning": "The user asks to reply with exactly the word OK and nothing else. Need final exactly \"OK\". Ensure no extra punctuation or explanation.",
+      "usage": {
+        "completion_tokens": 32,
+        "prompt_tokens": 25,
+        "total_tokens": 57,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 25,
+        "prompt_ms": 714.722,
+        "prompt_per_token_ms": 28.58888,
+        "prompt_per_second": 34.978635049711635,
+        "predicted_n": 32,
+        "predicted_ms": 1681.104,
+        "predicted_per_token_ms": 54.22916129032258,
+        "predicted_per_second": 18.440263065223803,
+        "draft_n": 25,
+        "draft_n_accepted": 18
+      }
+    },
+    "warm": {
+      "status": 200,
+      "wall_s": 1.786,
+      "finish_reason": "length",
+      "content": "",
+      "reasoning": "The user asks to reply with exactly the word OK and nothing else. Need final exactly \"OK\". No extra punctuation. Ensure nothing else.",
+      "usage": {
+        "completion_tokens": 32,
+        "prompt_tokens": 25,
+        "total_tokens": 57,
+        "prompt_tokens_details": {
+          "cached_tokens": 21
+        }
+      },
+      "timings": {
+        "cache_n": 21,
+        "prompt_n": 4,
+        "prompt_ms": 141.919,
+        "prompt_per_token_ms": 35.47975,
+        "prompt_per_second": 28.185091495853268,
+        "predicted_n": 32,
+        "predicted_ms": 1631.633,
+        "predicted_per_token_ms": 52.633322580645164,
+        "predicted_per_second": 18.999370569239527,
+        "draft_n": 25,
+        "draft_n_accepted": 18
+      }
+    }
+  },
+  "muse-glimmer-1.5": {
+    "cold": {
+      "status": 200,
+      "wall_s": 19.953,
+      "finish_reason": "length",
+      "content": "",
+      "reasoning": "We need to reply with exactly the word OK and nothing else.\n\nWe must consider instruction. The user says: Reply with exactly the word OK and nothing else.\n\nWe should do that. Probably just \"OK\"\n\nNo punctuation? Exactly the word OK. So output: OK\n\nProbably no newline? Usually newline",
+      "usage": {
+        "completion_tokens": 64,
+        "prompt_tokens": 162,
+        "total_tokens": 226,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 162,
+        "prompt_ms": 2302.938,
+        "prompt_per_token_ms": 14.215666666666667,
+        "prompt_per_second": 70.34492461368912,
+        "predicted_n": 64,
+        "predicted_ms": 5310.198,
+        "predicted_per_token_ms": 84.28885714285715,
+        "predicted_per_second": 11.863964394547999
+      }
+    },
+    "warm": {
+      "status": 200,
+      "wall_s": 5.529,
+      "finish_reason": "length",
+      "content": "",
+      "reasoning": "We need to reply with exactly the word OK and nothing else.\n\nWe must consider instruction. The user says: Reply with exactly the word OK and nothing else.\n\nWe should do that. Probably just \"OK\"\n\nNo punctuation? Exactly the word OK. So output: OK\n\nProbably no newline? Usually newline",
+      "usage": {
+        "completion_tokens": 64,
+        "prompt_tokens": 162,
+        "total_tokens": 226,
+        "prompt_tokens_details": {
+          "cached_tokens": 157
+        }
+      },
+      "timings": {
+        "cache_n": 157,
+        "prompt_n": 5,
+        "prompt_ms": 216.36,
+        "prompt_per_token_ms": 43.272000000000006,
+        "prompt_per_second": 23.10963209465705,
+        "predicted_n": 64,
+        "predicted_ms": 5279.965,
+        "predicted_per_token_ms": 83.80896825396826,
+        "predicted_per_second": 11.931897275834215
+      }
+    }
+  },
+  "molmoweb2": {
+    "cold": {
+      "status": 200,
+      "wall_s": 7.527,
+      "finish_reason": "stop",
+      "content": "OK",
+      "reasoning": "",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 22,
+        "total_tokens": 24,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 22,
+        "prompt_ms": 181.943,
+        "prompt_per_token_ms": 8.270136363636365,
+        "prompt_per_second": 120.91699048603134,
+        "predicted_n": 2,
+        "predicted_ms": 38.029,
+        "predicted_per_token_ms": 38.029,
+        "predicted_per_second": 26.295721686081674
+      }
+    },
+    "warm": {
+      "status": 200,
+      "wall_s": 0.097,
+      "finish_reason": "stop",
+      "content": "OK",
+      "reasoning": "",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 22,
+        "total_tokens": 24,
+        "prompt_tokens_details": {
+          "cached_tokens": 18
+        }
+      },
+      "timings": {
+        "cache_n": 18,
+        "prompt_n": 4,
+        "prompt_ms": 57.427,
+        "prompt_per_token_ms": 14.35675,
+        "prompt_per_second": 69.65364723910356,
+        "predicted_n": 2,
+        "predicted_ms": 34.925,
+        "predicted_per_token_ms": 34.925,
+        "predicted_per_second": 28.632784538296352
+      }
+    }
+  }
+}

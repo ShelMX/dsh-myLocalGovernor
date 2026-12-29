@@ -1,0 +1,54 @@
+# ARCHITECTURE — dsh-myLocalGovernor
+
+**Статус:** целевая архитектура; план / M0, не реализовано.
+**Назначение:** показать шов governor-first контура, данные и причины решения; подробности и открытые вопросы — в [главе 02](local-llm/02-architecture.md).
+**Обновлён:** 2026-12-29.
+
+## Шов
+
+Целевой поток: DSH → `local-hub` HTTP → governor → lease/admission → adapter → engine. Плагин и CLI говорят с governor через Unix-сокет. Облачные провайдеры (DeepSeek, Ollama Cloud) и серверный лейн в контур не входят.
+
+```mermaid
+flowchart LR
+  DSH["DSH Desktop<br/>один провайдер local-hub"] -->|"HTTP /v1 + SSE<br/>только local chat"| GOV["Governor<br/>HTTP /v1 + Unix socket"]
+  PLUGIN["Плагин v2 и CLI"] -->|"socket: run / decide / embed"| GOV
+  GOV --> SCHED["Lease scheduler<br/>active / job / warm, TTL, admission, hot-set"]
+  SCHED --> AD["Адаптеры движков"]
+  AD --> LS["llama-swap :8081<br/>llama.cpp + Fermion-runner"]
+  AD --> OL["Ollama :11434"]
+  AD --> LMS["LM Studio :1234"]
+```
+
+- **Governor** — единственный владелец резидентности, памяти, placement и TTL. Целевой рантайм — Python; состояние и журналы — `~/.dsh/local-llm/`.
+- **HTTP `/v1`** (OpenAI-совместимый) отдаёт только локальный chat с `expose_to_dsh`; decision, embedding и rerank доступны только через сокет.
+- **Unix-сокет** `~/.dsh/local-llm/daemon.sock` (`0600`, каталог `0700`): legacy-операции, аренды, status и admin.
+- **Lease scheduler** — очередь, RAM и Metal, горячие наборы, защита `active`/`job`, TTL; таймеры движков — только страховка.
+- **Каталог и роли** — реестр `engine|id` и одна карта ролей у governor; клиент передаёт роль, а не модель.
+- **Адаптеры** — llama-swap (llama.cpp + Fermion-runner), Ollama, LM Studio; Strata-Metal, LiteRT-LM, MLX, нативный Fermion и rerank — gated M8.
+
+## Данные
+
+| Данные | Где | Владелец |
+|---|---|---|
+| Состояние, ledger аренд, журнал | `~/.dsh/local-llm/` (`0700`) | governor |
+| Сокет `daemon.sock`, сокет и admin-токен | `~/.dsh/local-llm/` (`0600`) | governor |
+| chat-токен DSH | DSH credential store | DSH; governor проверяет |
+| Реестр ролей и движков | целевой `config/local-models.json` (в репозитории его пока нет) | человек; governor читает |
+| Исторические замеры | `bench/` | репозиторий; governor их не читает |
+| Веса и кэши моделей | вне репозитория (`.gitignore`) | движки и человек |
+
+Тела запросов, изображения, заголовки, токены и промпты в журнал не пишутся. Формат ledger и JSONL — предмет реализации M1–M2; сейчас описаны только инварианты в [главе 02](local-llm/02-architecture.md).
+
+## Почему так
+
+- **Один владелец.** Резидентность, память, placement, TTL и допуск принадлежат governor; второй планировщик запрещён. DSH и плагин — тонкие клиенты. Альтернатива с планированием в каждом клиенте даёт гонки за память и OOM.
+- **Один `local-hub`.** DSH видит единственный локальный chat-провайдер; облака остаются отдельными. Decision и embedding не попадают в каталог DSH, чтобы не смешивать роли.
+- **Допуск fail-closed.** `usable = min(RAM − non_llm_base − ram_margin, Metal − metal_margin)`; одна тяжёлая модель; незамеренная конфигурация отклоняется до калибровки (`docs/decision-log.md`, AP-09).
+- **Аренды, а не `keep_alive`.** `active` не прерывается в периметре governor; `job` может быть приостановлен только opt-in и авто-восстанавливается; `warm` вытесняется по TTL и давлению. Внешний клиент, включая прямой вызов llama-swap `:8081`, может вытеснить модель — граница видна пользователю (A-11).
+- **Чужие загрузки не убиваются.** Governor показывает foreign и считает его в доступной памяти, но не выгружает.
+- **Безопасность по умолчанию.** Только loopback и Unix-сокет; раздельные chat/admin-токены; чужой Origin и не-loopback отклоняются; лимит JSON 2 MiB.
+- **DSH-часть — отдельное свидетельство.** Целевой provider-row `local-hub` (`api: openai-completions`, `apiKeyEnv: LOCAL_HUB_CHAT_TOKEN`), таймауты и SSE-heartbeat 30–60 с до первого чанка. Пока T-04a не закрыт, DSH-совместимость считается непроверенной.
+
+## Сейчас не реализовано
+
+Нет governor, плагина, сокета, HTTP `/v1`, адаптеров, UI, тестов кода и установщика. Нет версии и манифеста; `version-tag.yml` появится вместе с ними. Открытые вопросы и решения — в [журнале решений](decision-log.md), дорожная карта — в [главе 04](local-llm/04-roadmap.md).

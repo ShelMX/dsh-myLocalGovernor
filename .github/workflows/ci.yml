@@ -1,0 +1,23 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: secret scan
+        run: python3 scripts/repo_secret_scan.py .
+      - name: python syntax
+        run: python3 -m py_compile scripts/repo_secret_scan.py scripts/check_docs.py
+      - name: documentation checks
+        run: python3 scripts/check_docs.py .

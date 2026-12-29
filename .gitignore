@@ -1,0 +1,69 @@
+# Models, engines and their binaries — never in git
+models/
+engines/
+llama.cpp/
+bin/
+neutrino2/
+*.gguf
+*.safetensors
+*.bin
+*.mlx
+*.mnn
+
+# Python / Node environments and caches
+.venv/
+venv/
+.build-venv/
+.uv-cache/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+
+# Downloaded model metadata and caches
+.hf/
+.cache/
+
+# Runtime state, logs and local backups
+logs/
+backups/
+run/
+*.log
+*.bak
+*.before-*
+.archify/
+
+# Secrets and local credential files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+id_ecdsa
+api-token
+master.key
+conn.env
+.dsh/.credentials.yaml
+
+# Databases, dumps and archives
+*.sql.gz
+*.dump
+*.sqlite
+*.sqlite3
+*.db
+*.zip
+*.tgz
+*.tar
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

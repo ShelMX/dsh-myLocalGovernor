@@ -1,0 +1,91 @@
+{
+  "date": "2026-12-27",
+  "method": "llama-swap/llama-server, memory guard: abort on extra swap > 1536 MiB or free RAM < 8%; all successful runs were unloaded afterwards",
+  "qwen4-35b-a3b": [
+    {
+      "context": 262144,
+      "kv": "q8_0",
+      "weights": "UD-IQ2_S + Engram IQ4_NL lazy",
+      "result": "success",
+      "evidence": "logs/smoke-qwen4.log"
+    },
+    {
+      "context": 327680,
+      "kv": "q8_0",
+      "result": "compute error",
+      "evidence": "logs/smoke-qwen4-320k.log"
+    },
+    {
+      "context": 524288,
+      "kv": "q4_0",
+      "ub": 128,
+      "result": "first response 200, then upstream process exited unexpectedly",
+      "evidence": "logs/smoke-qwen4-512k-q4.log"
+    }
+  ],
+  "inkling-2-mini": [
+    {
+      "context": 65536,
+      "kv": "q8_0",
+      "weights": "UD-Q3_K_XL + DSpark + mmproj",
+      "result": "success",
+      "speed_note": "24-27 tok/s; DSH headless 57.4 s",
+      "evidence": "logs/smoke-inkling-64k.log"
+    },
+    {
+      "context": 98304,
+      "kv": "q8_0",
+      "result": "memory guard abort",
+      "evidence": "logs/smoke-inkling-96k.log"
+    },
+    {
+      "context": 131072,
+      "kv": "q8_0",
+      "result": "memory guard abort",
+      "evidence": "logs/smoke-inkling.log"
+    },
+    {
+      "context": 262144,
+      "kv": "q8_0",
+      "ub": 128,
+      "result": "memory guard abort",
+      "evidence": "logs/smoke-inkling-256k-ub128.log"
+    },
+    {
+      "context": 262144,
+      "kv": "q4_0",
+      "ub": 128,
+      "result": "success",
+      "speed_note": "~19 tok/s",
+      "evidence": "logs/smoke-inkling-256k-q4.log"
+    }
+  ],
+  "muse-glimmer-1.5": [
+    {
+      "context": 262144,
+      "kv": "q8_0",
+      "weights": "UD-Q3_K_XL + Q4_K_M mmproj",
+      "result": "success",
+      "speed_note": "~11.9 tok/s",
+      "evidence": "logs/smoke-muse-256k.log"
+    }
+  ],
+  "molmoweb2": [
+    {
+      "context": 262144,
+      "kv": "f16",
+      "weights": "Q6_K + f16 mmproj, 9B",
+      "result": "success",
+      "speed_note": "~26-29 tok/s",
+      "evidence": "logs/smoke-molmoweb2.log"
+    }
+  ],
+  "dsh_headless_final_256k": {
+    "model": "inkling-2-mini",
+    "context": 262144,
+    "kv": "q4_0",
+    "result": "completed OK, rc=0, 79.1 s",
+    "memory_guard": "aborted=True (pressure); direct 256K smoke passed without abort",
+    "evidence": "logs/dsh-headless-inkling-256k.log"
+  }
+}
