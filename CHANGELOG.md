@@ -24,6 +24,7 @@
 - Протокол Qwen4 bake-off v1.2 (2026-12-29): поправки A-13…A-21, финальные stop-пороги available <384 MiB и swap_delta >8192 MiB (3 последовательных сэмпла), pressure ≥4 — 3 сэмпла; `long_context.probe_max_tokens=256`; `--phases`; обновлённые блоки `bakeoff.*`.
 - Harness `scripts/qwen4_bakeoff.py` v1.0.2 (A-21), обновлённые `bench/qwen4-suite/suite.json` и `targets.json` (относительные пути lifecycle), `scripts/qwen4_report_matrix.py`, экспериментальные скрипты E1a' (MTP off), E1b и E1c; обновлён механический selftest.
 - `.gitignore` и `.github/workflows/ci.yml` расширены: результаты bake-off и guard-логи не публикуются; CI проверяет синтаксис новых Python/Shell-скриптов.
+- План E2 `docs/flint-262k-plan-2026-12-29.md`: Flint v1.1 к 262 144 (UD-Q2_K_XL + q4 KV ≈16,90 GiB, лестница контекста после замера, preflight llama.cpp fd36a77 с `LLM_ARCH_FLINT`); загрузка и окно требуют AP-05.
 
 ### Изменено
 
@@ -32,3 +33,4 @@
 - README на трёх языках переведены на статус плана v1.1 (утверждён 2026-12-29) и упоминают тест-дизайн и harness bake-off.
 - В prompt задачи A-RU-02 набора Qwen4 слова с нежелательной служебной подстрокой заменены синонимами («ветряные турбины», «солнечные панели», «малые ГЭС»); смысл, числа и критерии оценки не изменились.
 - README, `docs/README.md`, `ARCHITECTURE.md`, `CONFIG.md`, `OPERATIONS.md` и журнал решений отражают результат bake-off: рекомендация E1b, ожидание AP-08, отсутствие экспозиции в DSH и обновлённые stop-правила.
+- Уточнены фактические данные по диску: LiteRT-LM создал ~14,5 GiB производного mldrift-кэша (weight/program/vision) в `engines/litert/home`; E1c на диске ≈39,4 GiB, `/` ≈25 GiB свободно, spill E1b — 5,39 GiB. Обновлены отчёт bake-off, `03-engines-models`, `04-roadmap` (результаты E1 и указатель на план E2).

@@ -15,7 +15,7 @@
 | | E1a' (baseline) | E1b (победитель) | E1c |
 |---|---|---|---|
 | Сборка | UD-IQ2_S + Engram IQ4_NL lazy, llama.cpp (direct :18080), 262K q8 KV, MTP off | GSQ-RCO IQ3_XXS + PLE-Q4 SSD + mmproj + DFlash-2, Strata-Metal t1 :10101, 262K | LiteRT Q3 (single .litertlm), LiteRT-LM 0.21.0 :9379, 262K, gpu |
-| Диск | 24.0 GiB | **53.33 GiB** (26.27 веса + 27.06 repack) + spill ≤6 GiB | 24.92 GiB |
+| Диск | 24.0 GiB | **53.33 GiB** (26.27 веса + 27.06 repack) + spill 5.39 GiB (факт) | 24.92 GiB + **~14.5 GiB кэш mldrift** (создан LiteRT-LM при загрузке: engines/litert/home) = ~39.4 GiB |
 | Лицензии | Qwen4 Apache-2.0, llama.cpp MIT | Qwen4 GSQ/PLE/mmproj/DFlash Apache-2.0, Strata-Metal MIT (v0.4.00-metal.1 @2a1b8e14), Loop adapter MIT (t2/t3) | Qwen4 LiteRT Apache-2.0, LiteRT-LM Apache-2.0 |
 
 **Почему E1a' (MTP off), а не E1a as-is:** E1a as-is (llama-swap, `--spec-type draft-mtp`) в run `e1a/20261229T144423-ff90` получил Metal OOM (`IOGPUMetalError: Insufficient Memory`, 14:47:12, llama-server[94790]); после 2 ответов все остальные — HTTP 500 Compute error (warm perf/пробы невалидны). Контрольный зонд того же сервера без `--spec-type draft-mtp` прошёл 4 задачи без ошибок (decode ~47 tok/s, min available 811 MiB, pressure ≤2). Поэтому baseline — E1a' (те же веса/движок/контекст/KV, выключен только MTP draft); E1a-as-is остаётся в evidence как failed (в results.json status=`completed`, но quality=null: ok 2/32 задач, 30 HTTP 500 — «failed» здесь качественная оценка, не поле статуса). **Прод-конфиг llama-swap не менялся.**
@@ -77,11 +77,11 @@
 | max pressure / стопы guard | 4 — STOP (×3) | 2 — без стопов | 2 — без стопов |
 | reliability | — (прогон прерван) | **100** (cold 2/2, cleanup, 0 ошибок mandatory, lifecycle, license) | — (partial) |
 | cleanup | guard убил группу; модель выгружена вручную; `/running=[]` | cleanup passed (process stop, not_ready); исторические снимки `/running`/`/api/ps` в results не сохранены, но живая проверка verifier: оба пусты | cleanup passed при SIGINT |
-| диск (вес/кэш) | 24 GiB / Engram mmap | 53.33 GiB + spill до 5.39 GiB | 24.92 GiB |
+| диск (вес/кэш) | 24 GiB / Engram mmap | 53.33 GiB + spill 5.39 GiB (факт) | 24.92 GiB + ~14.5 GiB кэш mldrift (weight/program/vision caches в `engines/litert/home`) |
 
 - E1b: 0 стоп-триггеров, 0 интервалов >6 с (max 3.84 main / 2.94 probes); max pressure 2 (warning) — записывалось, не стоп (A-14). Спил Strata на SSD в окне до **5.39 GiB** (cache_delta 5521 MiB; каталог `spill` 5.4 GiB; бюджет 6 GiB).
 - **Атрибуция памяти harness:** для E1b основной results.json показывает peak 218 MiB (wrapper), т.к. process_patterns не матчил реальный argv `macos-arm64-metal4/bin/strata`; исправлено в targets.json (A-21), для отчёта пик взят из guard (native). Это ограничение harness, не модели.
-- Диск после установки/prep: `/` 44.32 GiB свободно (было 127.16); `/Volumes/120` 37 GiB свободно — влезает только один из ~24–25 GiB проигравших (E1a 24 GiB или E1c 24.9 GiB), E1b (53.3 GiB) целиком не влезает.
+- Диск: после установки/prep — 44.32 GiB свободно (было 127.16); после загрузки LiteRT-LM в E1c создан производный weight-cache **~14.5 GiB** (`engines/litert/home/models/qwen4-35b-a3b-q3/model.litertlm*_mldrift_*cache*.bin`: weight 14 GiB + vision 396 MiB + program/vision-adapter ~140 MiB) → **сейчас `/` 25 GiB свободно**. `/Volumes/120` 37 GiB свободно — влезает только один из ~24–25 GiB проигравших (E1a 24 GiB или E1c 24.92 GiB без кэша); E1b (53.33 GiB) целиком не влезает. Кэш LiteRT — производный (регенерируется при загрузке), но без отдельного «да» не удалялся.
 
 ## 4. Матрица решения (pre-registered веса; расчёт — `scripts/qwen4_report_matrix.py`)
 
@@ -106,9 +106,10 @@
 3. **Warm prefill/TTFT — артефакт prompt cache** (см. §3.2). Для честной метрики prefill нужен отдельный прогон с `cache_prompt=false` или первый реп; в матрице Speed доминируют decode и cold.
 4. **Судья-рубрики у потолка** (257/258): 10 открытых rubric-задач не различают конфигурации; discriminating — deterministic (22) + скорость/память/контекст.
 5. **E1b peak footprint 16.88 GiB** — близко к потолку 17.76; при фоновых приложениях машина свопится (swap +3.5 GiB, pressure 2). На чистой машине запас больше; на этой — работает без стопов.
-6. **E1b не экспонирован в DSH**: T-04a-блокеры (SSE heartbeat <300 s, image A/B A-12, HMR) и адаптер — отдельно; llama-swap/launchd/DSH-профиль не менялись. Muse остаётся дефолтом.
-7. **Архив/удаление:** не выполнялись. При AP-08: E1a (24 GiB) и/или E1c (24.9 GiB) — на `/Volumes/120` по мере места (37 GiB: влезает один); E1b (53.3 GiB) целиком не влезает; **удаление — только отдельным «да»** (AP-04). Освобождение места важно для Flint (13.6 GiB) и MedGemma (14.1 GiB), которые идут после (AP-05/AP-06).
-8. **Не делалось:** правки прод-профиля, launchd, DSH; установка Flint/MedGemma; E4 (MiMo/d1-omni — только research, `docs/engine-eval-new-candidates-2026-12-29.md`).
+6. **LiteRT-LM кэш:** при первом запросе LiteRT-LM создал ~14.5 GiB производного кэша (вес/программы/vision) в `engines/litert/home` — это удваивает диск E1c (~39.4 GiB) и объясняет падение свободного места 44.3 → 25 GiB. Учитывать при архиве/удалении (AP-04): кэш можно удалить без потери модели, но только с твоего «да».
+7. **E1b не экспонирован в DSH**: T-04a-блокеры (SSE heartbeat <300 s, image A/B A-12, HMR) и адаптер — отдельно; llama-swap/launchd/DSH-профиль не менялись. Muse остаётся дефолтом.
+8. **Архив/удаление:** не выполнялись. При AP-08: E1a (24 GiB) и/или E1c (24.9 GiB) — на `/Volumes/120` по мере места (37 GiB: влезает один); E1b (53.3 GiB) целиком не влезает; **удаление — только отдельным «да»** (AP-04). Освобождение места важно для Flint (13.6 GiB) и MedGemma (14.1 GiB), которые идут после (AP-05/AP-06).
+9. **Не делалось:** правки прод-профиля, launchd, DSH; установка Flint/MedGemma; E4 (MiMo/d1-omni — только research, `docs/engine-eval-new-candidates-2026-12-29.md`).
 
 ## 6. Артефакты
 
