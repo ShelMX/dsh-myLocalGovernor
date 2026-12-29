@@ -37,7 +37,7 @@
 |---|---|---|
 | Формула | `usable = min(RAM − non_llm_base − ram_margin, Metal − metal_margin)` | доступная память для governor |
 | `ram_margin` | 2 GiB | стартовый запас RAM до калибровки |
-| `metal_margin` | 1 GiB | стартовый запас Metal; калибровка — E1-H (внутренний prerequisite, AP-09 снят); изменение — по evidence и явному решению |
+| `metal_margin` | 0,5 GiB | калибровка E1-H 2026-12-29 (было 1 GiB): `usable_metal` 17,26 GiB; E1b 16,88 и Flint 16,90 входят, Muse 17,3 — calibration exception; откат к 1,0 при OOM/guard-стопе/footprint >17,26 |
 | Metal-бюджет | 17,76 GiB (18186,2 MiB) | измеренное значение на целевом срезе 24 ГБ; не настройка |
 | Одна тяжёлая модель | всегда | вторая тяжёлая модель/процесс — немедленный STOP |
 | Проверка прогноза | +10 % после загрузки | превышение RSS/Metal → стоп загрузок и reconcile |

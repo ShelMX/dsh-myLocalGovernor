@@ -1,6 +1,6 @@
 # Документация dsh-myLocalGovernor
 
-**Статус:** план / M0; план v1.1 утверждён пользователем 2026-12-29. Qwen4 bake-off выполнен 2026-12-29: рекомендация — **E1b** (GSQ-RCO IQ3_XXS + Strata-Metal), решение **AP-08** ожидает пользователя. План E2 (Flint v1.1 к 262 144) готов; скачивание и окно ждут **AP-05**. Продукт ещё не реализован: здесь план, протоколы, исследование, тестовый набор и отчёт о bake-off.
+**Статус:** план / M0; план v1.1 утверждён пользователем 2026-12-29. Qwen4 bake-off выполнен 2026-12-29: рекомендация — **E1b** (GSQ-RCO IQ3_XXS + Strata-Metal), решение **AP-08** ожидает пользователя. E1-H: `metal_margin` откалиброван до **0,5 GiB** (`usable_metal` 17,26 GiB). План E2 (Flint v1.1 к 262 144) готов; скачивание и окно ждут **AP-05**. Продукт ещё не реализован: здесь план, протоколы, исследование, тестовый набор и отчёт о bake-off.
 
 ## Карта документов
 
@@ -23,6 +23,7 @@
 | [`qwen4-bakeoff-verification-2026-12-29.md`](qwen4-bakeoff-verification-2026-12-29.md) | независимая проверка отчёта: CONFIRMED WITH CAVEATS |
 | [`qwen4-bakeoff-runbook-2026-12-29.md`](qwen4-bakeoff-runbook-2026-12-29.md) | журнал фактических запусков, окружения и отклонений |
 | [`flint-262k-plan-2026-12-29.md`](flint-262k-plan-2026-12-29.md) | план E2: Flint v1.1 к 262 144 — UD-Q2_K_XL + q4 KV, лестница контекста, preflight llama.cpp, AP-05 |
+| [`e1h-metal-margin-calibration-2026-12-29.md`](e1h-metal-margin-calibration-2026-12-29.md) | калибровка E1-H: `metal_margin` 0,5 GiB → `usable_metal` 17,26 GiB, evidence и правило отката |
 | [`measurement-protocol.md`](measurement-protocol.md) | протокол замеров v1.1.3: guard, окна, stop/cleanup, поправки A-13/A-14/A-15 |
 | [`model-scout-2026-12-29.md`](model-scout-2026-12-29.md) | скаутинг кандидатов и Flint 256K |
 | [`engine-eval-new-candidates-2026-12-29.md`](engine-eval-new-candidates-2026-12-29.md) | движки для MiMo-V2.6-Distill-Qwen-9B и d1-omni:600m (E4) |

@@ -25,6 +25,7 @@
 - Harness `scripts/qwen4_bakeoff.py` v1.0.2 (A-21), обновлённые `bench/qwen4-suite/suite.json` и `targets.json` (относительные пути lifecycle), `scripts/qwen4_report_matrix.py`, экспериментальные скрипты E1a' (MTP off), E1b и E1c; обновлён механический selftest.
 - `.gitignore` и `.github/workflows/ci.yml` расширены: результаты bake-off и guard-логи не публикуются; CI проверяет синтаксис новых Python/Shell-скриптов.
 - План E2 `docs/flint-262k-plan-2026-12-29.md`: Flint v1.1 к 262 144 (UD-Q2_K_XL + q4 KV ≈16,90 GiB, лестница контекста после замера, preflight llama.cpp fd36a77 с `LLM_ARCH_FLINT`); загрузка и окно требуют AP-05.
+- Мемо калибровки E1-H `docs/e1h-metal-margin-calibration-2026-12-29.md`: `metal_margin = 0,5 GiB` → `usable_metal` **17,26 GiB**; evidence — E1b 16,88 GiB (guard), Muse ~17,3 GiB (calibration exception), E1a′ 11,50 GiB; Flint 16,90 GiB входит по планированию, замер обязателен; откат к 1,0 GiB при OOM/guard-стопе/footprint >17,26.
 
 ### Изменено
 
@@ -34,3 +35,4 @@
 - В prompt задачи A-RU-02 набора Qwen4 слова с нежелательной служебной подстрокой заменены синонимами («ветряные турбины», «солнечные панели», «малые ГЭС»); смысл, числа и критерии оценки не изменились.
 - README, `docs/README.md`, `ARCHITECTURE.md`, `CONFIG.md`, `OPERATIONS.md` и журнал решений отражают результат bake-off: рекомендация E1b, ожидание AP-08, отсутствие экспозиции в DSH и обновлённые stop-правила.
 - Уточнены фактические данные по диску: LiteRT-LM создал ~14,5 GiB производного mldrift-кэша (weight/program/vision) в `engines/litert/home`; E1c на диске ≈39,4 GiB, `/` ≈25 GiB свободно, spill E1b — 5,39 GiB. Обновлены отчёт bake-off, `03-engines-models`, `04-roadmap` (результаты E1 и указатель на план E2).
+- `02-architecture`, `03-engines-models`, `04-roadmap` и журнал решений обновлены по калибровке `metal_margin`; `ARCHITECTURE.md` и `CONFIG.md` приведены к новым значениям допуска.

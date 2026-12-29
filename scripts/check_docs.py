@@ -51,6 +51,7 @@ REQUIRED = [
     "docs/qwen4-bakeoff-verification-2026-12-29.md",
     "docs/qwen4-bakeoff-runbook-2026-12-29.md",
     "docs/flint-262k-plan-2026-12-29.md",
+    "docs/e1h-metal-margin-calibration-2026-12-29.md",
     "docs/qwen4-test-suite-2026-12-29.md",
     "docs/measurement-protocol.md",
     "docs/model-scout-2026-12-29.md",
