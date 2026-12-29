@@ -18,7 +18,9 @@ jobs:
       - name: secret scan
         run: python3 scripts/repo_secret_scan.py .
       - name: python syntax
-        run: python3 -m py_compile scripts/repo_secret_scan.py scripts/check_docs.py scripts/qwen4_bakeoff.py scripts/qwen4_suite_check.py
+        run: python3 -m py_compile scripts/repo_secret_scan.py scripts/check_docs.py scripts/qwen4_bakeoff.py scripts/qwen4_suite_check.py scripts/qwen4_report_matrix.py scripts/e1a_cold_probe.py
+      - name: shell syntax
+        run: bash -n scripts/verify.sh scripts/e1a_nomtp_serve.sh scripts/e1a_nomtp_window.sh scripts/e1b_strata_serve.sh scripts/e1b_window.sh scripts/e1c_litert_serve.sh scripts/e1c_window.sh
       - name: qwen suite check
         run: python3 scripts/qwen4_suite_check.py
       - name: documentation checks

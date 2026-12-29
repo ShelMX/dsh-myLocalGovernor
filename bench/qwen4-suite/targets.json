@@ -2,7 +2,7 @@
   "schema": "qwen4-targets/v1",
   "version": "1.0.0",
   "created": "2026-12-29",
-  "notes": "Three configurations of the same Qwen4-35B-A3B for the pre-registered bake-off. E1b/E1c fields marked null/placeholder MUST be filled from docs/install-evidence-2026-12-29.md, docs/e1b-e1c-launch-notes-2026-12-29.md and the E1-H extended guard before any E1b/E1c window. Nothing here starts/stops launchd services; lifecycle hooks only call the configured target unload API (api mode) or explicit start_cmd/stop_cmd passed by the window card (process mode, requires --allow-lifecycle-commands).",
+  "notes": "Three configurations of the same Qwen4-35B-A3B for the pre-registered bake-off. E1b/E1c fields marked null/placeholder MUST be filled from docs/install-evidence-2026-12-29.md, docs/e1b-e1c-launch-notes-2026-12-29.md and the E1-H extended guard before any E1b/E1c window. Nothing here starts/stops launchd services; lifecycle hooks only call the configured target unload API (api mode) or explicit start_cmd/stop_cmd passed by the window card (process mode, requires --allow-lifecycle-commands). E1b/E1c target fields were filled by engine-installer on 2026-12-29 from docs/install-evidence-2026-12-29.md, docs/e1b-e1c-launch-notes-2026-12-29.md and the actual installed paths; e1a was not changed. Added e1a_nomtp (A-18, 2026-12-29): MTP-draft-disabled E1a baseline; e1a original kept for the failed run evidence. E1b process_patterns fixed 2026-12-29 (A-21): include real native argv macos-arm64-metal4/bin/strata (harness prior peak 218 MiB matched wrapper only; guard native max RSS 13551.8 MiB / footprint 17288.0 MiB). Paths in lifecycle commands are relative to the repository root.",
   "targets": {
     "e1a": {
       "label": "E1a current: Qwen4-35B-A3B UD-IQ2_S + Engram IQ4_NL lazy, llama.cpp via llama-swap, 262K q8 KV",
@@ -38,60 +38,125 @@
       "notes": "Baseline E1a may run on the existing guard (measure_guard v1.0.0) before E1-H is finished. Unload is allowed only if /running equals allowed_running (foreign models block it)."
     },
     "e1b": {
-      "label": "E1b: Qwen4-35B-A3B GSQ-RCO IQ3_XXS + Strata-Metal t1/t3 (~26.2 GiB incl. PLE/vision/draft; +12-16 GiB SSD cache for 512K/1M)",
+      "label": "E1b: Qwen4-35B-A3B GSQ-RCO IQ3_XXS + Strata-Metal t1/t3 — weights 26.27 GiB + repack 27.06 GiB = 53.33 GiB now; persistent spill ≤6 GiB @256K (12/16 GiB @512K/1M) -> ~59.3 GiB at 256K",
       "base_url": "http://127.0.0.1:10101/v1",
       "model": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
       "api_key_env": null,
       "chat_path": "/chat/completions",
-      "max_context_tokens": 1048576,
-      "process_patterns": [],
+      "max_context_tokens": 262144,
+      "process_patterns": [
+        "serve\\.server --engine strata",
+        "e1b_strata_serve\\.sh",
+        "macos-arm64-metal4/bin/strata",
+        "build-q4-metal/strata"
+      ],
       "lifecycle": {
         "mode": "process",
-        "stop_cmd": null,
-        "start_cmd": null,
-        "start_cmd_hint": "per docs/e1b-e1c-launch-notes-2026-12-29.md (Strata presets run.sh start --mode t1); fill exact argv after install",
-        "ready_url": null,
-        "ready_contains": null,
+        "stop_cmd": [
+          "scripts/e1b_strata_serve.sh",
+          "--stop"
+        ],
+        "start_cmd": [
+          "/usr/bin/env",
+          "E1_WINDOW_ACK=1",
+          "scripts/e1b_strata_serve.sh",
+          "--serve"
+        ],
+        "ready_url": "http://127.0.0.1:10101/health",
+        "ready_contains": "\"status\": \"ok\"",
         "timeout_s": 600,
-        "note": "E1-H guard v1.1.0 is ready (strata profile; port 10101). Cold requires --allow-lifecycle-commands plus exact stop_cmd/start_cmd from the window card; keep commands in the wrapped command's process group (no setsid/new session/launchd). Until commands are filled cold is unavailable and the speed gate cannot pass."
+        "start_timeout_s": 300,
+        "stop_timeout_s": 120,
+        "note": "Process mode; lifecycle commands only run with --allow-lifecycle-commands inside an approved E1-H window. start_cmd = e1b_strata_serve.sh --serve (run.sh start --mode t1, prebuilt Strata-Metal binary, no launchd); stop_cmd = e1b_strata_serve.sh --stop (run.sh stop: SIGTERM then check). Both stay in the wrapped command's process group (nohup only, no setsid). Health '\"status\": \"ok\"' is the run.sh readiness criterion for the HTTP server; the first chat request carries any remaining model load."
       },
-      "lifecycle_documented": false,
+      "lifecycle_documented": true,
       "disk_paths": [
         "models/qwen4-gsq"
       ],
       "cache_paths": [
-        "models/qwen4-strata-cache"
+        "models/qwen4-gsq/spill",
+        "models/qwen4-gsq/.cache"
       ],
-      "license_allows_local": null,
-      "license_note": "Base weights GSQ-RCO IQ3_XXS (model card Apache-2.0); Strata-Metal runtime license/version/SHA-256 must be recorded by installer/E1-H before the window.",
-      "notes": "Not installed/verified at suite authoring time (weights still downloading at 2026-12-29 ~14:12). base_url/port 10101 and model id are research defaults; fill ready_url/process_patterns/disk/cache paths/start-stop/license from install evidence. E1-H guard v1.1.0 is ready (strata profile); requires separate user yes per window."
+      "license_allows_local": true,
+      "license_note": "Verified 2026-12-29: Qwen4-35B-A3B base Apache-2.0; GSQ-RCO IQ3_XXS GGUF (alesha-pro repo, ISTA-DASLab weights) Apache-2.0; PLE-Q4 (strata-engine) Apache-2.0; mmproj-F16 + dflash2 pack Apache-2.0; Looped v4 adapter (t2/t3 only) MIT; Strata-Metal runtime/engine MIT (third-party project). SHA-256/sizes in bench/install-manifest-2026-12-29.json.",
+      "notes": "Installed and verified 2026-12-29: weights 26.27 GiB with SHA-256 matches; Strata-Metal v0.4.00-metal.1 @ 2a1b8e14dfb0300ae1d7a8303983aafe4d5abd28 (MIT), prebuilt macOS-arm64 release + Python wheel 0.4.00.1 + source in engines/strata/src. Default MODE=t1 (stock 40L, no adapter), model id as above; E1B_MODE=t3 uses the Looped v4 adapter and model id Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Looped-T3. Scripts: scripts/e1b_strata_serve.sh --check|--prepare|--serve|--status|--logs|--stop; --serve requires E1_WINDOW_ACK=1. One-time --prepare is DONE (2026-12-29 15:32, rc=0, 66.51 s; trunk40.gguf 14.02 GiB + trunk40.gguf.experts 11.28 GiB + pack 1.76 GiB = 27.06 GiB; models/qwen4-gsq 53.33 GiB; free / 44.32 GiB after prep); E1b must not run while another heavy model or an E1a/E1c window is active. max_context_tokens=262144 matches the configured default; for exploratory 512K/1M set E1B_CTX=524288|1048576 (serve auto re-renders configs) AND pass qwen4_bakeoff --max-context 524288|1048576. Native max is 1M (vendor/preset claim; not locally verified). Source: docs/install-evidence-2026-12-29.md, docs/e1b-e1c-launch-notes-2026-12-29.md."
     },
     "e1c": {
-      "label": "E1c: Qwen4 LiteRT-LM Q3 (single 24.9 GB file; 14.1 GiB GPU; 256K default / 1M max)",
+      "label": "E1c: Qwen4 LiteRT-LM Q3 — single 24.92 GiB .litertlm; 14.1 GiB GPU (vendor); configured ctx 262144, max 1M",
       "base_url": "http://127.0.0.1:9379/v1",
-      "model": null,
+      "model": "qwen4-35b-a3b-q3",
       "api_key_env": null,
       "chat_path": "/chat/completions",
-      "max_context_tokens": 1048576,
-      "process_patterns": [],
+      "max_context_tokens": 262144,
+      "process_patterns": [
+        "litert-lm --config .*config\\.json serve",
+        "litert-lm.*--port 9379"
+      ],
       "lifecycle": {
         "mode": "process",
-        "stop_cmd": null,
-        "start_cmd": null,
-        "start_cmd_hint": "per docs/e1b-e1c-launch-notes-2026-12-29.md; fill exact argv after install",
-        "ready_url": null,
-        "ready_contains": null,
+        "stop_cmd": [
+          "scripts/e1c_litert_serve.sh",
+          "--stop"
+        ],
+        "start_cmd": [
+          "/bin/bash",
+          "-c",
+          "mkdir -p logs && nohup env E1_WINDOW_ACK=1 scripts/e1c_litert_serve.sh --serve >> logs/e1c-serve.log 2>&1 &"
+        ],
+        "ready_url": "http://127.0.0.1:9379/v1/models",
+        "ready_contains": "qwen4-35b-a3b-q3",
         "timeout_s": 600,
-        "note": "E1-H guard v1.1.0 is ready (litert profile; default port 9379). Cold requires --allow-lifecycle-commands plus exact stop_cmd/start_cmd from the window card; keep commands in the wrapped command's process group (no setsid/new session/launchd). Until commands are filled cold is unavailable and the speed gate cannot pass."
+        "start_timeout_s": 300,
+        "stop_timeout_s": 120,
+        "note": "Process mode; lifecycle commands only run with --allow-lifecycle-commands inside an approved E1-H window. start_cmd = e1c_litert_serve.sh --serve (execs litert-lm --config engines/litert/home/config.json serve --host 127.0.0.1 --port 9379; no launchd); stop_cmd = e1c_litert_serve.sh --stop (SIGTERM then SIGKILL of only our litert-lm serve process). LiteRT-LM initializes the engine lazily on the first chat request, so /v1/models proves only that the HTTP server is up; include model load in TTFT/cold-start measurement. start_cmd is non-blocking (nohup ... &) because litert-lm serve runs in foreground; ready_contains is the model id only (robust to JSON spacing)."
       },
-      "lifecycle_documented": false,
+      "lifecycle_documented": true,
       "disk_paths": [
         "models/qwen4-litert"
       ],
-      "cache_paths": [],
-      "license_allows_local": null,
-      "license_note": "Verify LiteRT-LM runtime and weights license/version/SHA-256 after install (not yet verified).",
-      "notes": "Not installed/verified at suite authoring time. base_url uses the documented LiteRT-LM 0.21.0 serve default port 9379; model id/ready_url/process_patterns/disk paths must come from install evidence. Requires separate user yes per window; E1-H guard v1.1.0 is ready."
+      "cache_paths": [
+        "engines/litert/home"
+      ],
+      "license_allows_local": true,
+      "license_note": "Verified 2026-12-29: LiteRT-LM 0.21.0 runtime Apache-2.0 (github.com/google-ai-edge/LiteRT-LM, PyPI litert-lm/-api/-builder); Qwen4 LiteRT Q3 model card Apache-2.0 (converted from Qwen4-35B-A3B, no training data added). SHA-256/size in bench/install-manifest-2026-12-29.json.",
+      "notes": "Installed and verified 2026-12-29: litert-lm 0.21.0 in engines/litert/venv (Python 3.13.13), model qwen4-35b-a3b-q3.litertlm 26,758,283,264 B (24.92 GiB) SHA-256 ed6b2aef…f72bc; project-local LITERT_LM_DIR=engines/litert/home (hardlink import, no copy; ~/.litert-lm untouched); config default.backend=gpu, vision_backend=gpu, max_num_tokens=262144. Scripts: scripts/e1c_litert_serve.sh --check|--prepare|--serve|--stop; --prepare is DONE (hardlink import, 0.82 s; config.json + home/models/qwen4-35b-a3b-q3/model.litertlm); --serve rewrites config.json from E1C_CTX/E1C_BACKEND and requires E1_WINDOW_ACK=1. Model card asks for litert-lm-nightly >= 0.21.0.dev20261213; stable 0.21.0 release notes list Qwen4 support, but first real model load is not yet verified (must be done in the guarded window; if it fails, record blocker, do not substitute). max_context_tokens=262144 matches the configured default; exploratory 1M requires E1C_CTX=1048576 and qwen4_bakeoff --max-context 1048576. Source: docs/install-evidence-2026-12-29.md, docs/e1b-e1c-launch-notes-2026-12-29.md."
+    },
+    "e1a_nomtp": {
+      "label": "E1a' baseline: Qwen4-35B-A3B UD-IQ2_S + Engram IQ4_NL lazy, llama.cpp direct :18080, 262K q8 KV, MTP draft disabled (stability fix; same weights/engine/context)",
+      "base_url": "http://127.0.0.1:18080/v1",
+      "model": "qwen4-35b-a3b",
+      "api_key_env": null,
+      "chat_path": "/chat/completions",
+      "max_context_tokens": 262144,
+      "process_patterns": [
+        "llama-server.*--port 18080"
+      ],
+      "lifecycle": {
+        "mode": "process",
+        "start_cmd": [
+          "scripts/e1a_nomtp_serve.sh",
+          "start"
+        ],
+        "stop_cmd": [
+          "scripts/e1a_nomtp_serve.sh",
+          "stop"
+        ],
+        "start_timeout_s": 60,
+        "stop_timeout_s": 60,
+        "ready_url": "http://127.0.0.1:18080/health",
+        "ready_contains": "ok",
+        "timeout_s": 300
+      },
+      "lifecycle_documented": true,
+      "disk_paths": [
+        "models/qwen4"
+      ],
+      "cache_paths": [
+        "models/qwen4/.cache"
+      ],
+      "license_allows_local": true,
+      "license_note": "Qwen4 weights per model card (Apache-2.0); llama.cpp MIT.",
+      "notes": "E1a as configured in llama-swap (with --spec-type draft-mtp) crashed with Metal OOM during the first E1a suite attempt (run 20261229T144423-ff90); this variant disables only the MTP draft. Start/stop are local scripts; no launchd/service/config changes."
     }
   }
 }

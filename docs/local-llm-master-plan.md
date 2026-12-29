@@ -16,7 +16,7 @@
 | [05-acceptance.md](local-llm/05-acceptance.md) | 39 AC одной строкой; живой документ | `acceptance.list` |
 | [06-risks-open.md](local-llm/06-risks-open.md) | Главные риски и технические открытые | `risks.top`, `risks.tech` |
 | [decision-log.md](decision-log.md) | Что решено, что спрашиваем сейчас, что решается по ходу | `decisions.fixed`, `decisions.open`, `decisions.later` |
-| [qwen4-bakeoff-plan-2026-12-28.md](qwen4-bakeoff-plan-2026-12-28.md) | Протокол Qwen bake-off и матрица решения | `bakeoff.scope`, `bakeoff.variants`, `bakeoff.memory`, `bakeoff.harness`, `bakeoff.matrix`, `bakeoff.decision`, `bakeoff.dod` |
+| [qwen4-bakeoff-plan-2026-12-28.md](qwen4-bakeoff-plan-2026-12-28.md) | Протокол Qwen bake-off и матрица решения | `bakeoff.scope`, `bakeoff.variants`, `bakeoff.prereq`, `bakeoff.harness`, `bakeoff.matrix`, `bakeoff.dod` |
 <!-- block:end id="nav.docs" -->
 
 <!-- block:begin id="nav.read" -->

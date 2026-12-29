@@ -11,6 +11,7 @@
 - **Один плагин и входы:** `@local/local-models` v2 с тем же ID; launchd, один экземпляр; HTTP `/v1` + Unix-сокет; v1 заморожен до M7.
 - **Движки:** `llamacpp` (runner `llamaswap`), `fermion` (runner `llamaswap`), `ollama`, `lmstudio`; gated M8 — `strata`, `litert`, `mlx`, native Fermion, rerank; ComfyUI вне scope (TCC).
 - **Аренды/допуск:** `active/job/warm`; preempt только opt-in job, suspended auto-restore, warm evictable до TTL; TTL у governor; admission с `metal_margin`, Muse/E1a — calibration evidence; новые конфигурации fail-closed до калибровки E1-H; одна тяжёлая.
+- **Qwen4 bake-off — результаты 2026-12-29:** [отчёт](qwen4-bakeoff-report.md). E1b (GSQ-RCO IQ3_XXS + Strata-Metal t1) — единственная конфигурация, прошедшая все гейты: Quality 96.61, Speed 74.65, verified 262K, peak 16.88 GiB, reliability 100, Total 84.98; E1a as-is — Metal OOM, E1a' (MTP off) — critical pressure на 262K-пробах; E1c — прервана (prefill ~45 tok/s), quality 90.62. **Рекомендация lead: оставить E1b.** AP-08 (пользователь) не получен; файлы не удалялись/не переносились; прод-конфиг/llama-swap не менялись; Muse — дефолт.
 - **Qwen4 bake-off:** три конфигурации одной Qwen4 (текущая, GSQ+Strata, LiteRT); остаётся ровно одна; матрица/пороги/судья и расширенные тесты (cold/warm, контекст, диск, ресурсы; RU+EN понимание/код/структурированные/анализ) — в [протоколе](qwen4-bakeoff-plan-2026-12-28.md); проигравшие — архив на `/Volumes/120`, если влезает; удаление — только отдельным «да»; победитель — AP-08; Muse остаётся дефолтом; без тихой замены.
 - **Flint v1.1:** цель — максимально достижимый контекст к **262 144** (~200K приемлемо); UD-Q2_K_XL+q4 ≈16,90 GiB [Г] (above usable 16,76; below Metal 17,76); alt UD-IQ2_XXS+q8 ≈17,05; нужен margin ≤0,86 GiB (Muse ~17,3 working → фактически ≤0,46) или calibration exception; E1-H калибрует margin (внутренний prerequisite, не AP-09); замер и отчёт о достигнутом; **не утверждать fit/256K**; без silent downscale/overclaim; keep/remove — AP-08; q4 KV caveat [Г].
 - **MedGemma 2 26B-A4B Q3 + mmproj:** 128K принят («попробовать можно»); HAI-DEF gated; не drop-in замена MedGemma 2 E4B 8B; приоритет 3 после E1.
@@ -41,7 +42,7 @@
 | A-04b | Выбор hot-set/бюджета sidecar по цифрам (per-consumer) | после T-14 evidence; M5 |
 | AP-05 | Flint: скачивание/установка + окно | после E1; отдельное «да» |
 | AP-06 | MedGemma 26B: скачивание (HAI-DEF) + окно | после E1; отдельное «да» |
-| AP-08 | Финальный выбор победителя Qwen и keep/remove Flint/новых кандидатов | после отчётов/замеров, рекомендации tester/verifier и подписи lead |
+| AP-08 | Финальный выбор победителя Qwen и keep/remove Flint/новых кандидатов | после отчётов/замеров/проверки verifier; рекомендация lead — **E1b**; решение за пользователем |
 | AP-10 | Reflex re-enable | только по запросу пользователя; изолированный тестовый контур |
 | A-12 | Image-контракт: raw-семантика vs effective пересечение | M4/T-16; до решения effective пересечение + typed error |
 <!-- block:end id="decisions.later" -->

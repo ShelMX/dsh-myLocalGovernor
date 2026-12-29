@@ -2188,7 +2188,8 @@
       "262144": 70,
       "524288": 85,
       "1048576": 100
-    }
+    },
+    "probe_max_tokens": 256
   },
   "performance": {
     "cold_context": 32768,
@@ -2309,8 +2310,8 @@
   "resources": {
     "interval_s": 2.0,
     "stop": {
-      "min_available_mib": 512,
-      "swap_delta_mib": 1536,
+      "min_available_mib": 384,
+      "swap_delta_mib": 8192,
       "pressure_level": 4,
       "persistence_samples": 3,
       "memfree_pct_fallback": 8,
@@ -2321,6 +2322,6 @@
       "idle_after_first_token_s": 300
     },
     "metal_budget_mib": 18186.2,
-    "note": "One heavy model at a time; harness stop rules mirror T-08 as amended by A-13 + A-14 + A-15 (2026-12-29): available_mib = free+speculative+inactive < 512 MiB and swap_delta_mib > 1536 MiB stop only after 3 consecutive samples (persistence_samples=3, 2 s sampling); pressure_level 4 (critical) stops immediately, level 2 (warning) is recorded but does not stop; free_mib stays diagnostic. Thresholds are calibrated for normal load oscillation (min available 694-737 MiB, swap +1161 MiB observed during E1a load). Guard remains authoritative under --wrap."
+    "note": "One heavy model at a time; harness stop rules mirror T-08 as amended by A-13..A-19 (2026-12-29): ALL memory stop rules require 3 consecutive samples (persistence_samples=3, 2 s sampling): available_mib = free+speculative+inactive < 384 MiB, swap_delta_mib > 8192 MiB (A-19: runaway-swap ceiling, swap is memory relief, not a stop at ordinary growth), pressure_level >= 4 (A-17: not immediate), memfree_pct fallback < 8. pressure level 2/4 events are recorded in pressure_warning_samples / pressure_critical_samples but do not stop by themselves; one-heavy/preflight checks stay immediate. free_mib stays diagnostic. Evidence: E1a' (MTP-off) normal swap growth 6660->9799 MiB over 199 s with available 793-1016 MiB, pressure 2 (warning), ~46 tok/s, responsive; A-16 load: available min 581 MiB, swap peak 1624 MiB. Guard remains authoritative under --wrap."
   }
 }

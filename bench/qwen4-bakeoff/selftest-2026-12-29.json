@@ -1,15 +1,15 @@
 {
   "schema": "qwen4-bakeoff-selftest/v1",
-  "version": "1.0.0",
-  "generated_at": "2026-12-29T14:26:52+03:00",
+  "version": "1.0.2",
+  "generated_at": "2026-12-29T16:43:18+03:00",
   "purpose": "Mechanical self-test of scripts/qwen4_bakeoff.py against a local fake OpenAI-compatible server; no heavy/local model was loaded, no services/profile/launchd touched.",
   "environment": {
     "python": "3.13.13",
     "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
     "mac_ver": "26.5.2"
   },
-  "fake_endpoint": "http://127.0.0.1:58361",
-  "run_dir": "bench/qwen4-bakeoff/selftest-2026-12-29/selftest/20261229T142650-fa84",
+  "fake_endpoint": "http://127.0.0.1:51566",
+  "run_dir": "bench/qwen4-bakeoff/selftest-2026-12-29/selftest/20261229T164317-ae1d",
   "suite_check": {
     "tasks": 32,
     "by_language": {
@@ -76,7 +76,7 @@
     {
       "name": "rubric_blind_recorded",
       "passed": true,
-      "detail": "blind_id=25e9918fe053ce28"
+      "detail": "blind_id=312b3f9959f6fb31"
     },
     {
       "name": "quality_pending_until_judge",
@@ -86,12 +86,12 @@
     {
       "name": "resource_sampler",
       "passed": true,
-      "detail": "samples=4 peak={'rss_mib': 0.0, 'footprint_mib': 0.0, 'swap_delta_mib': 0.0, 'cpu_pct_matched': 0.0, 'max_pressure_level': 1, 'min_free_mib': 1058.3, 'min_available_mib': 14775.3, 'max_loadavg_1m': 3.85}"
+      "detail": "samples=4 peak={'rss_mib': 0.0, 'footprint_mib': 0.0, 'swap_delta_mib': 0.0, 'cpu_pct_matched': 0.0, 'max_pressure_level': 1, 'min_free_mib': 13447.2, 'min_available_mib': 16397.3, 'max_loadavg_1m': 5.67}"
     },
     {
       "name": "stop_rule_a13_available",
       "passed": true,
-      "detail": "idle_like=[[], [], [], []]; low_available_3x=[[], [], ['available_mib 400.0 < 512 (persisted 3 samples, threshold 3)']]"
+      "detail": "idle_like=[[], [], [], []]; low_available_3x=[[], [], ['available_mib 350.0 < 384 (persisted 3 samples, threshold 3)']]"
     },
     {
       "name": "stop_rule_a14_single_dip",
@@ -101,7 +101,7 @@
     {
       "name": "stop_rule_a14_available_persist",
       "passed": true,
-      "detail": "available_3x=[[], [], ['available_mib 400.0 < 512 (persisted 3 samples, threshold 3)'], ['available_mib 400.0 < 512 (persisted 4 samples, threshold 3)']]"
+      "detail": "available_3x=[[], [], ['available_mib 350.0 < 384 (persisted 3 samples, threshold 3)'], ['available_mib 350.0 < 384 (persisted 4 samples, threshold 3)']]"
     },
     {
       "name": "stop_rule_a15_load_oscillation",
@@ -111,7 +111,7 @@
     {
       "name": "stop_rule_a15_available_persist",
       "passed": true,
-      "detail": "available_below_512_3x=[[], [], ['available_mib 400.0 < 512 (persisted 3 samples, threshold 3)']]"
+      "detail": "available_below_threshold_3x=[[], [], ['available_mib 350.0 < 384 (persisted 3 samples, threshold 3)']]"
     },
     {
       "name": "stop_rule_a15_swap_below_threshold",
@@ -121,12 +121,52 @@
     {
       "name": "stop_rule_a15_swap_persist",
       "passed": true,
-      "detail": "swap_above_1536_3x=[[], [], ['swap_delta_mib 1600.0 > 1536 (persisted 3 samples, threshold 3)']]"
+      "detail": "swap_above_threshold_3x=[[], [], ['swap_delta_mib 8300.0 > 8192 (persisted 3 samples, threshold 3)']]"
+    },
+    {
+      "name": "stop_rule_a16_available_450",
+      "passed": true,
+      "detail": "available_450_3x=[[], [], []]"
+    },
+    {
+      "name": "stop_rule_a16_available_350",
+      "passed": true,
+      "detail": "available_350_3x=[[], [], ['available_mib 350.0 < 384 (persisted 3 samples, threshold 3)']]"
+    },
+    {
+      "name": "stop_rule_a19_swap_5000",
+      "passed": true,
+      "detail": "swap_5000_6x=[[], [], [], [], [], []]"
+    },
+    {
+      "name": "stop_rule_a19_swap_3139",
+      "passed": true,
+      "detail": "swap_3139_3x=[[], [], []]"
+    },
+    {
+      "name": "stop_rule_a19_swap_8300",
+      "passed": true,
+      "detail": "swap_8300_3x=[[], [], ['swap_delta_mib 8300.0 > 8192 (persisted 3 samples, threshold 3)']]"
     },
     {
       "name": "stop_rule_a14_pressure",
       "passed": true,
-      "detail": "p2_triggers=[[], []]; warning_samples=2; p4_triggers=['pressure_level 4 >= 4 (critical, immediate)']"
+      "detail": "p2_triggers=[[], []]; warning_samples=2; single_p4_triggers=[]"
+    },
+    {
+      "name": "stop_rule_a17_pressure_1_1_4_1",
+      "passed": true,
+      "detail": "seq_triggers=[[], [], [], []]; warning_samples=1; critical_samples=1"
+    },
+    {
+      "name": "stop_rule_a17_pressure_4_4_4",
+      "passed": true,
+      "detail": "seq_triggers=[[], [], ['pressure_level 4 >= 4 (persisted 3 samples, threshold 3)']]"
+    },
+    {
+      "name": "stop_rule_a17_pressure_4_4_1",
+      "passed": true,
+      "detail": "seq_triggers=[[], [], []]"
     },
     {
       "name": "stop_rule_a14_memfree_fallback",
@@ -151,12 +191,37 @@
     {
       "name": "cleanup_passed",
       "passed": true,
-      "detail": "{'started_iso': '2026-12-29T14:26:51+03:00', 'passed': True, 'method': 'api', 'checks': {'not_ready': True}, 'unload': {'ok': True, 'mode': 'api'}, 'finished_iso': '2026-12-29T14:26:51+03:00'}"
+      "detail": "{'started_iso': '2026-12-29T16:43:18+03:00', 'passed': True, 'method': 'api', 'checks': {'not_ready': True}, 'unload': {'ok': True, 'mode': 'api'}, 'finished_iso': '2026-12-29T16:43:18+03:00'}"
     },
     {
       "name": "disk_measured",
       "passed": true,
       "detail": ""
+    },
+    {
+      "name": "unload_running_dict_own",
+      "passed": true,
+      "detail": "own_dict_foreign=[]; str_entry_foreign=[]"
+    },
+    {
+      "name": "unload_running_dict_foreign",
+      "passed": true,
+      "detail": "mixed_foreign=[{'model': 'foreign-model', 'state': 'ready'}]"
+    },
+    {
+      "name": "unload_foreign_refused_e2e",
+      "passed": true,
+      "detail": "refuse={'ok': False, 'reason': \"foreign models loaded, refusing unload: [{'model': 'foreign-model', 'state': 'ready'}]\"}"
+    },
+    {
+      "name": "footprint_parser",
+      "passed": true,
+      "detail": "parsed=[49.063140869140625, 2.0, 100.0, 2048.0]; expected=[49.063140869140625, 2.0, 100.0, 2048.0]"
+    },
+    {
+      "name": "footprint_real_process",
+      "passed": true,
+      "detail": "footprint(self pid)=34.641448974609375 MiB"
     },
     {
       "name": "judge_pack_blind",
@@ -172,6 +237,11 @@
       "name": "summarize_smoke",
       "passed": true,
       "detail": "None"
+    },
+    {
+      "name": "phases_probes_only",
+      "passed": true,
+      "detail": "status=completed_partial phases=['calib', 'probes'] requested=['probes'] verified=512 probe_max_tokens=64 cleanup=True samples=3 dir=bench/qwen4-bakeoff/selftest-2026-12-29/selftest/20261229T164318-5244"
     }
   ],
   "passed": true,

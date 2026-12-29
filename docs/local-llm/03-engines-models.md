@@ -8,7 +8,7 @@
 - **llama-swap :8081:** 5 моделей — Qwen4-35B-A3B, Inkling-2-Mini, Muse Glimmer 1.5, MolmoWeb2, Neutrino-2 (Fermion).
 - **Ollama:** 15 локальных тегов + 5 cloud; cloud — отдельные, в `local-hub` не входят. **LM Studio:** 10 моделей (6 LLM + 4 embedding). **DSH Desktop:** 0.4.0-rc.1.
 - **Muse Glimmer 1.5** — дефолт качества (независимый индекс 71,2, Q4); Qwen4 текущий — 24 GiB на диске, 262K q8 KV, ~19 tok/s.
-- Диск: **127 GiB свободно**; `/Volumes/120` смонтирован: **37 GiB свободно** (74 GiB занято); governor v1.0.1 не запущен (on-demand/idle-exit).
+- Диск: `/Volumes/120` смонтирован: **37 GiB свободно** (74 GiB занято); `/` — см. блок «Диск и память» (срез после загрузок); governor v1.0.1 не запущен (on-demand/idle-exit).
 <!-- block:end id="eng.installed" -->
 
 <!-- block:begin id="eng.exposed" -->
@@ -44,7 +44,7 @@
 | Кандидат | Статус | Память / диск | Решение или причина |
 |---|---|---|---|
 | Qwen4-35B-A3B, UD-IQ2_S + Engram IQ4_NL lazy | установлена; E1a baseline | 24 GiB диск [Ф]; 262K q8 KV, ~19 tok/s [Ф] | текущая; участвует в bake-off; не апгрейд качества; независимый индекс E1a не измерен (GSQ IQ2_S 51,35 — другая сборка, ориентир) |
-| Qwen4 GSQ-RCO IQ3_XXS + Strata-Metal t1/t3 | E1b; не установлена | ~26,2 GiB + 12–16 GiB SSD-кэш для 512K/1M; @256K: 10,4 GB (≈9,7 GiB) arena + 1,51 GiB KV [Г] | сторонний рантайм; 93 tok/s @256K (другой M4 24GB), 1M 44,6 @40K, 512K NIAH 3/3 t3 [Г]; индекс 60,65 — ниже Muse; E1-H калибровка (внутренний prerequisite) |
+| Qwen4 GSQ-RCO IQ3_XXS + Strata-Metal t1/t3 | E1b; установлена (скачана) | 26,24 GiB файлов [Ф] + prepare/repack (trunk40/pack/experts) ~26–28 GiB [Г] + spill-кэш до 6 GiB на 256K (12–16 на 512K/1M) [Г]; @256K: 10,4 GB (≈9,7 GiB) arena + 1,51 GiB KV [Г] | сторонний рантайм; 93 tok/s @256K (другой M4 24GB), 1M 44,6 @40K, 512K NIAH 3/3 t3 [Г]; индекс 60,65 — ниже Muse; E1-H калибровка (внутренний prerequisite) |
 | Qwen4 LiteRT Q3 | E1c; не установлена | 24,9 GB; 14,1 GiB GPU [Г] | Google LiteRT-LM; 256K/1M; вендор M5 Max 54,4 tok/s @256K; MTP нет; независимой оценки Q3 нет; E1-H калибровка (внутренний prerequisite) |
 | **Flint v1.1 UD-Q2_K_XL** | приоритет 2 после E1; **цель — максимально достижимый контекст к 262 144; ~200K приемлемо** | 13,6 GiB; UD-Q2_K_XL+q4 KV ≈16,90 GiB [Г] (above usable 16,76; below Metal 17,76); alt UD-IQ2_XXS+q8 ≈17,05; нужен margin ≤0,86 GiB (Muse ~17,3 working → фактически ≤0,46) или calibration exception | coding-agent; 39,8B/2,5B active; индекс 29,55/36,15; E1-H калибровка + замер; отчёт о достигнутом; **не утверждать fit/256K без замера**; без silent downscale/overclaim; keep/remove — AP-08; q4 KV quality caveat [Г] |
 | MedGemma 2 26B-A4B Q3_K_XL + mmproj | приоритет 3 после E1 | 12,91+1,19 GB; ~15,8 GiB @256K q4 [Г] | 128K validated/256K stated; HAI-DEF gated; пользователь принимает 128K («попробовать можно»); не drop-in замена MedGemma 2 E4B 8B |
@@ -83,7 +83,8 @@
 <!-- block:begin id="eng.disk" -->
 ## Диск и память (кратко)
 
-- 127 GiB свободно [Ф]; текущий Qwen 24 GiB [Ф]. Strata 42,2 GiB (26,2 + 16 кэш) + LiteRT 24,9 = **67,1 GiB** → ~59,9 GiB остаётся; с Flint 13,61 + MedGemma 14,10 (всего 94,8) → ~32,2 GiB.
-- После выбора одного Qwen и архивации остальных (на другой носитель) + Flint + MedGemma: **≈81–99 GiB** свободно. 16 GiB кэш — верхняя оценка для 512K/1M [Г]; `/Volumes/120` смонтирован: **37 GiB свободно** (74 GiB занято) — архивный резерв; два проигравших Qwen (~50 GiB) могут не влезть; архив — когда влезает; удаление — только отдельным «да».
+- **Срез 2026-12-29 (после prepare, факт):** `/` **44,32 GiB свободно** (было 127,16 до загрузок) [Ф]; текущий Qwen 24 GiB [Ф]; **E1b на диске 53,33 GiB** (26,27 веса + 27,06 repack: trunk40 15,05 + experts 12,11 + pack 1,89 GB) + spill до 6 GiB [Ф]; E1c 24,92 GiB [Ф]. **Старая арифметика (42,2 / 67,1 / 94,8 GiB) не учитывала prepare и устарела.** После prepare остаётся ~44 GiB — хватает на одно окно; для Flint+MedGemma место считать после архива/удаления проигравших.
+- `/Volumes/120`: **37 GiB свободно** (74 GiB занято) — архивный резерв; проигравший E1b с prepare (>37 GiB) целиком не влезет; E1a/E1c (~24–25 GiB) влезают по одному. Архивировать что влезает; **удаление — только отдельным явным «да»** (AP-04), хэши/квитанции фиксируются.
+- **Flint 13,6 GiB + MedGemma 14,1 GiB** — после E1 и решения по победителю (AP-05/AP-06); место считать по факту после архива/удаления проигравших.
 - Память: 17,76 GiB Metal; Muse/E1a — calibration evidence; `metal_margin` — стартовый default, не жёсткий потолок; новые конфигурации fail-closed до калибровки; Flint — max achievable к 262 144, fit не утверждать.
 <!-- block:end id="eng.disk" -->

@@ -23,6 +23,7 @@
 | 数据 | 状态位于 `~/.dsh/local-llm/`；引擎为 llama-swap、Ollama 与 LM Studio；云提供商不在此范围内 |
 | 端口 | 仅 `127.0.0.1`：governor 8790（开发）/ 8080（切换后），llama-swap 8081，Ollama 11434，LM Studio 1234 |
 | 版本 | 尚无清单；版本号、标签与 `version-tag.yml` 仅在首次所有者验收后出现 |
+| Qwen4 bake-off | 2026-12-29 完成：推荐 E1b（GSQ-RCO IQ3_XXS + Strata-Metal，262 144；Quality 96.61，Total 84.98）；AP-08 尚待决定；未在 DSH 中暴露 |
 
 ## 功能
 
@@ -35,7 +36,7 @@
 | 内存准入 | `usable = min(RAM − base − margin, Metal − margin)`；一次只允许一个重型模型；加载后将预测与实际值对比 | 未测量的配置默认拒绝（fail-closed） |
 | 角色与热集合 | 客户端请求角色；governor 选择模型、引擎与放置；回退时返回 `selected_model` | 热集合预留受保护，其余 `warm` 可被驱逐 |
 | API 类型 | chat 走 HTTP `/v1`；decision、embedding 与 rerank 走 Unix socket | decision 与 embedding 不暴露给 DSH |
-| 引擎适配器 | llama-swap（llama.cpp 与 Fermion-runner）、Ollama、LM Studio | Strata-Metal 与 LiteRT-LM 是 Qwen4 bake-off 候选（AP-01/02/03 已批准）；在 DSH 中暴露、MLX、原生 Fermion 与 rerank 属于 M8 门控 |
+| 引擎适配器 | llama-swap（llama.cpp 与 Fermion-runner）、Ollama、LM Studio | Qwen4：推荐 E1b（Strata-Metal），AP-08 尚待决定；在 DSH 中暴露、MLX、原生 Fermion 与 rerank 属于 M8 门控 |
 | 默认安全 | 仅 loopback 与 Unix socket；状态目录 `0700`，socket 与 admin 令牌 `0600`；chat/admin 令牌分离；JSON ≤ 2 MiB | 请求体、图像、请求头与密钥不会写入日志 |
 | 可观测性 | `/health`、`/status`，记录租约与使用者的 JSONL 日志 | 不含请求体与令牌值 |
 | 无停机迁移 | 旧 bridge 存活时进行两阶段切换；回滚只移除自己插入的条目 | 不会杀死外部客户端；外部加载仅展示 |
@@ -96,7 +97,7 @@ python3 scripts/qwen4_suite_check.py     # 套件检查：32 个任务
 bash scripts/verify.sh                  # 以上全部：verify: OK
 ```
 
-CI — [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：密钥扫描、内部名称扫描、文档检查（必需文件、链接、计划块标记、语言切换）。发布前的门禁是仓库格式标准清单（§9，内部工作区文档）。代理操作流程见 [`AGENTS.md`](AGENTS.md)；文档地图见 [`docs/README.md`](docs/README.md)。Qwen4 bake-off：v1.1 测试设计、套件与 harness 已入库；尚无质量运行与结果。
+CI — [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：密钥扫描、内部名称扫描、文档检查（必需文件、链接、计划块标记、语言切换）。发布前的门禁是仓库格式标准清单（§9，内部工作区文档）。代理操作流程见 [`AGENTS.md`](AGENTS.md)；文档地图见 [`docs/README.md`](docs/README.md)。Qwen4 bake-off 已完成：报告、verifier 备忘录与 runbook 见 `docs/`；推荐 E1b，AP-08 尚待决定；原始产物不入库。
 
 ## 发布
 
@@ -106,8 +107,8 @@ CI — [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：密钥扫描、�
 
 ## 限制
 
-- 不是可运行的软件：产品尚未实现；仓库中只有文档、协议、bake-off 测试集与 harness，以及文档检查；没有安装器、插件或守护进程。
-- Qwen4 bake-off 尚无质量运行结果；计划中的内存与速度数字是估算或个别历史观测，文中已标注。
+- 不是可运行的软件：产品尚未实现；仓库中只有文档、协议、测试集、harness 与 Qwen4 bake-off 报告，以及文档检查；没有安装器、插件或守护进程。
+- 计划中的内存与速度数字是估算或个别历史观测，文中已标注；bake-off 实测结果见报告，AP-08 尚待决定。
 - 目标平台是 24 GB Apple Silicon 上的 macOS 14+；Linux、Windows 与其他内存容量均未验证。
 - 外部客户端（包括直接调用 llama-swap `:8081`）可以驱逐模型；`active` 保证仅适用于 governor 范围之内。
 - 在 24 GB 上不承诺 1M 上下文、同时运行两个重型模型或未测量的热集合；未测量的配置在校准前一律拒绝。

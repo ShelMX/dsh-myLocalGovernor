@@ -36,14 +36,10 @@ run/
 *.before-*
 .archify/
 
-# Bake-off results, responses, judge packs and guard logs (evidence stays outside)
-bench/qwen4-bakeoff/e1*/
-bench/qwen4-bakeoff/selftest-*/
-bench/qwen4-bakeoff/guard-*.jsonl
-bench/qwen4-bakeoff/judge-pack-*.json
-bench/qwen4-bakeoff/verdicts*.json
-bench/qwen4-bakeoff/summary-*.json
-bench/qwen4-bakeoff/blind-map.json
+# Bake-off results, responses, verdicts, matrices and guard logs stay outside;
+# only the mechanical selftest JSON is tracked.
+bench/qwen4-bakeoff/*
+!bench/qwen4-bakeoff/selftest-2026-12-29.json
 
 # Secrets and local credential files
 .env

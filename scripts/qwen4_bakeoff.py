@@ -46,6 +46,10 @@ Typical live window (guard remains authoritative; run inside its --wrap):
   # a new session, or launchd; Strata run.sh start (nohup & disown) stays in
   # the PGID. The guard kills/cleans only the wrapped driver's PGID on stop.
 
+  # A-21: re-run only long-context probes (calibration + probes + cleanup):
+  python3 scripts/qwen4_bakeoff.py --target e1b --phases probes --allow-lifecycle-commands \
+      --out-root bench/qwen4-bakeoff
+
   python3 scripts/qwen4_bakeoff.py --collect-judge \
       bench/qwen4-bakeoff/e1a/<run> bench/qwen4-bakeoff/e1b/<run> \
       bench/qwen4-bakeoff/e1c/<run> --out bench/qwen4-bakeoff/judge-pack-<ts>.json
@@ -85,7 +89,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
-VERSION = "1.0.0"
+VERSION = "1.0.2"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SUITE = os.path.join(ROOT, "bench", "qwen4-suite", "suite.json")
 DEFAULT_TARGETS = os.path.join(ROOT, "bench", "qwen4-suite", "targets.json")
@@ -93,6 +97,7 @@ DEFAULT_OUT = os.path.join(ROOT, "bench", "qwen4-bakeoff")
 
 EXIT_OK, EXIT_STOP, EXIT_CONFIG, EXIT_USAGE = 0, 2, 3, 64
 CHECK_KINDS = {"exact", "constraints", "code_tests", "json_schema", "tool_call", "csv", "numeric"}
+ALL_PHASES = ["quality", "calib", "perf_warm", "probes", "perf_cold"]
 CATEGORY_PREFIX = {"understanding": "U", "coding": "C", "structured": "S", "analysis": "A"}
 LOOPBACK = {"127.0.0.1", "localhost", "::1", "[::1]"}
 
@@ -371,6 +376,8 @@ def validate_suite(suite, relaxed=False):
             errors.append("long_context.reserve_tokens must be positive int")
         if not (0 < float(lc.get("fill_min_ratio", 0.9)) <= 1.0):
             errors.append("long_context.fill_min_ratio must be in (0,1]")
+        if lc.get("probe_max_tokens") is not None and (not isinstance(lc["probe_max_tokens"], int) or lc["probe_max_tokens"] <= 0):
+            errors.append("long_context.probe_max_tokens must be a positive integer")
 
     # performance
     perf = suite.get("performance")
@@ -559,18 +566,37 @@ def matched_processes(patterns):
     return out
 
 
+def parse_footprint_mib(stdout):
+    """Parse macOS `footprint -p PID -f bytes` output: `Footprint: 51446432 B (...)`.
+
+    macOS prints `<value> <B|KB|MB|GB>`, not `<value> bytes`. Conversion:
+    B -> MiB (/1048576), KB -> MiB (/1024), MB -> MiB (x1), GB -> MiB (x1024).
+    Returns MiB (float) or None.
+    """
+    m = re.search(r"Footprint:\s+([\d.]+)\s*([KMG]?)B\b", stdout or "")
+    if not m:
+        return None
+    try:
+        v = float(m.group(1))
+    except ValueError:
+        return None
+    unit = m.group(2)
+    if unit == "":
+        return v / 1048576.0
+    if unit == "K":
+        return v / 1024.0
+    if unit == "M":
+        return v
+    if unit == "G":
+        return v * 1024.0
+    return None
+
+
 def footprint_mib(pid):
     res = run_cmd(["footprint", "-p", str(pid), "-f", "bytes"], timeout=20)
     if res["rc"] != 0:
         return None
-    m = re.search(r"Footprint:\s+([0-9]+)\s+bytes", res["stdout"])
-    if m:
-        return int(m.group(1)) / 1048576.0
-    m = re.search(r"Footprint:\s+([0-9.,]+)\s*(MB|KB|GB)", res["stdout"])
-    if m:
-        v = float(m.group(1).replace(",", ""))
-        return v * {"KB": 1.0 / 1024.0, "MB": 1.0, "GB": 1024.0}[m.group(2)]
-    return None
+    return parse_footprint_mib(res["stdout"])
 
 
 def disk_free_gib(path):
@@ -623,8 +649,9 @@ class ResourceSampler(threading.Thread):
 
     def _init_stop_state(self):
         """A-14 (2026-12-29) persistence state for resource stop rules."""
-        self._persist = {"available": 0, "swap": 0, "memfree": 0}
+        self._persist = {"available": 0, "swap": 0, "memfree": 0, "pressure": 0}
         self.pressure_warning_samples = 0
+        self.pressure_critical_samples = 0
         self.pressure_warning_max = None
 
     @staticmethod
@@ -677,17 +704,18 @@ class ResourceSampler(threading.Thread):
     def _triggers(self, s):
         """Evaluate T-08 stop rules as amended by A-13 + A-14 (2026-12-29).
 
-        * available_mib = free+speculative+inactive < min_available_mib:
-          STOP only after `persistence_samples` consecutive samples below
-          threshold (default 3; 2 s sampling => ~6 s sustained breach).
-        * swap_delta_mib > threshold: same 3-consecutive-sample persistence.
-        * pressure_level >= 4 (critical): STOP immediately (single sample).
-        * pressure_level == 2 (warning): recorded (count / max) but NOT a stop.
-        * memfree_pct fallback < threshold: 3 consecutive samples.
-        free_mib stays diagnostic only. A single transient dip (e.g. available
-        694.1 MiB during a normal load, then 1369.2) therefore does not abort.
-        `free_mib` in the stop config is still accepted as an alias for the
-        available threshold so older configs keep working.
+        * ALL memory stop rules require `persistence_samples` consecutive
+          samples (default 3; 2 s sampling => ~6 s sustained breach):
+            - available_mib = free+speculative+inactive < min_available_mib
+            - swap_delta_mib > threshold
+            - pressure_level >= 4 (critical)  [A-17: no longer immediate]
+            - memfree_pct fallback < threshold (when pressure sysctl unavailable)
+        * pressure_level >= 2 (warning/critical) is recorded in
+          pressure_warning_samples / pressure_warning_max; >=4 also in
+          pressure_critical_samples; a single transient p4 sample does NOT stop.
+        * One-heavy/preflight checks live outside this sampler and stay immediate.
+        * free_mib stays diagnostic only. `free_mib` in the stop config is still
+          accepted as an alias for the available threshold so older configs work.
         """
         t = []
         cfg = self.stop_cfg
@@ -718,11 +746,21 @@ class ResourceSampler(threading.Thread):
         level = s.get("pressure_level")
         if level is not None:
             critical_thr = cfg.get("pressure_level", 4)
-            if critical_thr is not None and level >= critical_thr:
-                t.append(f"pressure_level {level} >= {critical_thr} (critical, immediate)")
-            if level == 2:
+            if level >= 2:
                 self.pressure_warning_samples += 1
                 self.pressure_warning_max = level if self.pressure_warning_max is None else max(self.pressure_warning_max, level)
+            if level >= (critical_thr if critical_thr is not None else 4):
+                self.pressure_critical_samples += 1
+            if critical_thr is not None:
+                # A-17 (2026-12-29): pressure >= 4 also needs
+                # `persistence_samples` consecutive samples, like every other
+                # memory stop rule. A single transient p4 sample must not stop.
+                persisted("pressure", level >= critical_thr,
+                          f"pressure_level {level} >= {critical_thr}")
+            else:
+                self._persist["pressure"] = 0
+        else:
+            self._persist["pressure"] = 0
         if level is None and cfg.get("memfree_pct_fallback") is not None and s.get("memfree_pct") is not None:
             persisted("memfree", s["memfree_pct"] < cfg["memfree_pct_fallback"],
                       f"memfree_pct {s['memfree_pct']} < {cfg['memfree_pct_fallback']}")
@@ -1419,6 +1457,33 @@ def wait_ready_value(target, want, timeout_s=120.0, poll=0.25):
     return False, time.monotonic()
 
 
+def running_model_name(entry):
+    """Extract the model name from a /running entry (str or dict)."""
+    if isinstance(entry, dict):
+        for key in ("model", "name", "id"):
+            val = entry.get(key)
+            if val:
+                return str(val)
+        return None
+    return str(entry) if isinstance(entry, str) else None
+
+
+def foreign_running_entries(running, allowed):
+    """Return /running entries whose model name is not in the allowed list.
+
+    llama-swap `/running` entries are dicts like
+    {"model": "qwen4-35b-a3b", "state": "ready", ...}; older/other endpoints
+    may use plain strings. Comparison is by model name, never by whole dict.
+    """
+    allowed_set = {str(a) for a in (allowed or [])}
+    foreign = []
+    for r in running or []:
+        name = running_model_name(r)
+        if name is None or name not in allowed_set:
+            foreign.append(r)
+    return foreign
+
+
 def lifecycle_unload(target, allow_lifecycle_cmd=False, allow_non_loopback=False):
     lc = target.get("lifecycle") or {}
     mode = lc.get("mode")
@@ -1430,7 +1495,7 @@ def lifecycle_unload(target, allow_lifecycle_cmd=False, allow_non_loopback=False
                 body = http_json_get(running_url, allow_non_loopback=allow_non_loopback)
                 running = body.get("running") if isinstance(body, dict) else None
                 if isinstance(running, list):
-                    foreign = [r for r in running if r not in allowed]
+                    foreign = foreign_running_entries(running, allowed)
                     if foreign:
                         return {"ok": False, "reason": f"foreign models loaded, refusing unload: {foreign}"}
             except Exception as exc:  # noqa: BLE001
@@ -1697,7 +1762,10 @@ def run_context_probes(client, target, suite, calib, sampler):
     exploratory_ids = list(lc.get("exploratory_probe_ids") or [])
     mandatory = list(lc["mandatory_contexts"])
     exploratory = list(lc.get("exploratory_contexts") or [])
-    result = {"contexts": {}, "verified_max_context": None}
+    # A-21 (2026-12-29): reasoning models need room for the answer; 32 tokens cut
+    # needles mid-token on Qwen4 (E1b evidence). Configurable, default 256.
+    probe_max_tokens = int(lc.get("probe_max_tokens", 256) or 256)
+    result = {"contexts": {}, "verified_max_context": None, "probe_max_tokens": probe_max_tokens}
     for ctx in mandatory + exploratory:
         is_expl = ctx in exploratory
         if ctx > int(target.get("max_context_tokens") or 10 ** 9):
@@ -1715,9 +1783,10 @@ def run_context_probes(client, target, suite, calib, sampler):
             filler = lc["filler"][lang]
             prompt = build_prompt(filler, ratio, ctx - reserve, p["question"], p["needle_sentence"], p["depth"])
             attempts = []
-            entry = {"probe": pid, "language": lang, "depth": p["depth"], "needle": p["needle"], "ok": False}
+            entry = {"probe": pid, "language": lang, "depth": p["depth"], "needle": p["needle"], "ok": False,
+                     "max_tokens": probe_max_tokens}
             for attempt in range(2):
-                res = do_chat(client, sampler, prompt, max_tokens=32, stream=True, temperature=0.0, seed=42)
+                res = do_chat(client, sampler, prompt, max_tokens=probe_max_tokens, stream=True, temperature=0.0, seed=42)
                 pt = res.get("prompt_tokens")
                 fill_ratio = (pt / (ctx - reserve)) if (pt and ctx > reserve) else None
                 ans = res.get("text") or ""
@@ -1725,12 +1794,16 @@ def run_context_probes(client, target, suite, calib, sampler):
                 fill_ok = None if fill_ratio is None else (fill_ratio >= fill_min)
                 attempts.append({"ok": res.get("ok"), "error": res.get("error"), "ttft_s": res.get("ttft_s"),
                                  "total_s": res.get("total_s"), "prompt_tokens": pt,
+                                 "completion_tokens": res.get("completion_tokens"),
+                                 "finish_reason": res.get("finish_reason"),
                                  "fill_ratio": round(fill_ratio, 3) if fill_ratio is not None else None,
-                                 "answer": ans[:120], "correct": correct})
+                                 "answer": ans[:160], "correct": correct})
                 if res.get("ok") and correct and fill_ok is True:
                     entry.update({"ok": True, "fill_ok": fill_ok, "fill_ratio": attempts[-1]["fill_ratio"],
                                   "prompt_tokens": pt, "ttft_s": res.get("ttft_s"), "total_s": res.get("total_s"),
-                                  "answer": ans[:120], "attempt": attempt + 1})
+                                  "completion_tokens": res.get("completion_tokens"),
+                                  "finish_reason": res.get("finish_reason"),
+                                  "answer": ans[:160], "attempt": attempt + 1})
                     break
                 # one filler-scaling retry only when the prompt was too short and usage is known
                 if attempt == 0 and res.get("ok") and fill_ok is False and pt and ctx > reserve:
@@ -1743,7 +1816,9 @@ def run_context_probes(client, target, suite, calib, sampler):
                           else "not fill-valid" if fill_ok is False else "wrong/missing needle answer")
                 entry.update({"ok": False, "fill_ok": fill_ok, "fill_ratio": attempts[-1]["fill_ratio"],
                               "prompt_tokens": pt, "error": res.get("error"), "reason": reason,
-                              "answer": ans[:120], "ttft_s": res.get("ttft_s"), "total_s": res.get("total_s"),
+                              "completion_tokens": res.get("completion_tokens"),
+                              "finish_reason": res.get("finish_reason"),
+                              "answer": ans[:160], "ttft_s": res.get("ttft_s"), "total_s": res.get("total_s"),
                               "attempt": attempt + 1})
                 break
             entry["attempts"] = attempts
@@ -1930,7 +2005,7 @@ def render_markdown(results):
     L.append("")
     L.append(f"- samples: {r.get('n_samples')}; interval {r.get('interval_s')} s; stop triggers: {r.get('stop_triggers')}")
     pk = r.get("peak") or {}
-    L.append(f"- peak matched RSS: {pk.get('rss_mib')} MiB; peak phys_footprint: {pk.get('footprint_mib')} MiB; max swap delta: {pk.get('swap_delta_mib')} MiB; CPU% matched: {pk.get('cpu_pct_matched')}; min available (stop metric, A-13/A-14/A-15): {pk.get('min_available_mib')} MiB; min free (diagnostic): {pk.get('min_free_mib')} MiB; max pressure: {pk.get('max_pressure_level')}; max loadavg1: {pk.get('max_loadavg_1m')}")
+    L.append(f"- peak matched RSS: {pk.get('rss_mib')} MiB; peak phys_footprint: {pk.get('footprint_mib')} MiB; max swap delta: {pk.get('swap_delta_mib')} MiB; CPU% matched: {pk.get('cpu_pct_matched')}; min available (stop metric, A-13..A-19): {pk.get('min_available_mib')} MiB; min free (diagnostic): {pk.get('min_free_mib')} MiB; max pressure: {pk.get('max_pressure_level')}; max loadavg1: {pk.get('max_loadavg_1m')}")
     L.append(f"- Metal device budget: {r.get('metal_budget_mib')} MiB (device budget only; no read-only system GPU usage API)")
     L.append("")
     d = results.get("disk") or {}
@@ -1989,6 +2064,9 @@ def run_target(args, suite, targets, target_name, out_root, selftest=False):
                     idle_timeout_s=float(rp.get("stream_idle_timeout_s", 300)),
                     include_usage=bool(rp.get("stream_options_include_usage", True)), sampler=sam,
                     allow_non_loopback=args.allow_non_loopback)
+    requested_phases = list(getattr(args, "phases_list", None) or ALL_PHASES)
+    requested_phases = [p for p in ALL_PHASES if p in requested_phases]
+    executed_phases = []
     results = {
         "schema": "qwen4-bakeoff-run/v1", "harness_version": VERSION, "suite_version": suite.get("version"),
         "config": target_name, "run_id": run_id, "started_iso": now_iso(), "finished_iso": None, "status": "running",
@@ -1996,7 +2074,9 @@ def run_target(args, suite, targets, target_name, out_root, selftest=False):
         "suite_path": os.path.relpath(args.suite, ROOT) if os.path.isabs(args.suite) else args.suite,
         "environment": {"python": platform.python_version(), "platform": platform.platform(),
                         "mac_ver": platform.mac_ver()[0], "hostname": platform.node()},
-        "params": rp, "tasks": [], "quality": None, "performance": {"warm": {}, "cold": None}, "context": None,
+        "params": rp, "requested_phases": requested_phases, "phases": executed_phases,
+        "probe_max_tokens": int((suite.get("long_context") or {}).get("probe_max_tokens", 256) or 256),
+        "tasks": [], "quality": None, "performance": {"warm": {}, "cold": None}, "context": None,
         "disk": None, "resources": None, "reliability": None, "cleanup": None, "notes": [],
     }
     sampler_started = False
@@ -2008,27 +2088,46 @@ def run_target(args, suite, targets, target_name, out_root, selftest=False):
         time.sleep(0.05)
 
         # ---- quality ----
-        blind_salt = secrets.token_hex(8)
-        results["tasks"] = run_quality_tasks(client, target, suite, sam, run_dir, out_root, blind_salt)
-        results["quality"] = compute_quality(results["tasks"])
-        write_run_artifacts(run_dir, results)
+        if "quality" in requested_phases:
+            blind_salt = secrets.token_hex(8)
+            results["tasks"] = run_quality_tasks(client, target, suite, sam, run_dir, out_root, blind_salt)
+            results["quality"] = compute_quality(results["tasks"])
+            executed_phases.append("quality")
+            results["phases"] = list(executed_phases)
+            write_run_artifacts(run_dir, results)
 
-        # ---- calibration (tokenizer ratios per language) ----
-        calib = {"en": calibrate_token_ratio(client, suite, "en", sam), "ru": calibrate_token_ratio(client, suite, "ru", sam)}
-        results["calibration"] = calib
+        # ---- calibration (tokenizer ratios per language; needed by perf/probes) ----
+        need_calib = ("calib" in requested_phases
+                      or any(p in requested_phases for p in ("perf_warm", "probes", "perf_cold")))
+        calib = None
+        if need_calib:
+            calib = {"en": calibrate_token_ratio(client, suite, "en", sam), "ru": calibrate_token_ratio(client, suite, "ru", sam)}
+            results["calibration"] = calib
+            executed_phases.append("calib")
+            results["phases"] = list(executed_phases)
+            write_run_artifacts(run_dir, results)
 
         # ---- warm performance ----
-        results["performance"]["warm"] = run_performance_warm(client, target, suite, calib, sam)
-        write_run_artifacts(run_dir, results)
+        if "perf_warm" in requested_phases and calib is not None:
+            results["performance"]["warm"] = run_performance_warm(client, target, suite, calib, sam)
+            executed_phases.append("perf_warm")
+            results["phases"] = list(executed_phases)
+            write_run_artifacts(run_dir, results)
 
         # ---- long-context probes ----
-        results["context"] = run_context_probes(client, target, suite, calib, sam)
-        write_run_artifacts(run_dir, results)
+        if "probes" in requested_phases and calib is not None:
+            results["context"] = run_context_probes(client, target, suite, calib, sam)
+            executed_phases.append("probes")
+            results["phases"] = list(executed_phases)
+            write_run_artifacts(run_dir, results)
 
         # ---- cold start last (unloads the model) ----
-        results["performance"]["cold"] = run_performance_cold(client, target, suite, calib, sam,
-                                                              args.allow_lifecycle_commands, args.allow_non_loopback)
-        write_run_artifacts(run_dir, results)
+        if "perf_cold" in requested_phases and calib is not None:
+            results["performance"]["cold"] = run_performance_cold(client, target, suite, calib, sam,
+                                                                  args.allow_lifecycle_commands, args.allow_non_loopback)
+            executed_phases.append("perf_cold")
+            results["phases"] = list(executed_phases)
+            write_run_artifacts(run_dir, results)
     except AbortError as exc:
         aborted = True
         results["status"] = "aborted_by_stop"
@@ -2061,24 +2160,31 @@ def run_target(args, suite, targets, target_name, out_root, selftest=False):
         results["resources"] = {"interval_s": sam.interval_s, "stop_cfg": sam.stop_cfg, "stop_triggers": sam.triggers,
                                 "baseline_swap_mib": round(sam.baseline_swap_mib, 1) if sam.baseline_swap_mib is not None else None,
                                 "pressure_warning_samples": sam.pressure_warning_samples,
+                                "pressure_critical_samples": sam.pressure_critical_samples,
                                 "pressure_warning_max_level": sam.pressure_warning_max,
                                 "n_samples": len(sam.samples), "peak": sam.peak,
                                 "metal_budget_mib": sam.metal.get("recommended_max_working_set_mib"),
                                 "metal_note": sam.metal.get("note"), "peak_metric": peak_metric,
                                 "peak_value_mib": peak_value,
                                 "samples_file": os.path.relpath(os.path.join(run_dir, "resources.jsonl"), ROOT)}
+        results["phases"] = list(executed_phases)
         try:
-            lifecycle_ok = bool(target.get("lifecycle_documented")) or (target.get("lifecycle", {}) or {}).get("mode") in ("api", "process") and (target.get("lifecycle", {}) or {}).get("mode") == "api"
-            results["reliability"] = build_reliability(target, results["tasks"], results["performance"]["warm"],
-                                                      results["context"] or {}, results["performance"]["cold"] or {},
-                                                      results["cleanup"], aborted, lifecycle_ok)
+            if all(p in executed_phases for p in ALL_PHASES):
+                lifecycle_ok = bool(target.get("lifecycle_documented")) or ((target.get("lifecycle", {}) or {}).get("mode") == "api")
+                results["reliability"] = build_reliability(target, results["tasks"], results["performance"]["warm"],
+                                                          results["context"] or {}, results["performance"]["cold"] or {},
+                                                          results["cleanup"], aborted, lifecycle_ok)
+            else:
+                # Partial run (--phases): gates/reliability are not evaluated here; summarize shows missing components.
+                results["reliability"] = {"items": [], "score": None,
+                                          "note": "partial run (phases: " + ",".join(executed_phases) + ") — reliability not evaluated"}
         except Exception as exc:  # noqa: BLE001
             results["notes"].append(f"reliability error: {exc}")
         results["finished_iso"] = now_iso()
         if aborted:
             results["status"] = "aborted_by_stop"
         elif results["status"] == "running":
-            results["status"] = "completed"
+            results["status"] = "completed" if all(p in executed_phases for p in ALL_PHASES) else "completed_partial"
         try:
             write_run_artifacts(run_dir, results)
         except Exception as exc:  # noqa: BLE001
@@ -2357,6 +2463,7 @@ def build_selftest_suite():
                                            "The old bridge was closed for repairs so buses took the long route.",
                                            "In the evening the residents met and discussed cleaning the courtyard."]},
                           "mandatory_contexts": [512], "exploratory_contexts": [], "reserve_tokens": 64,
+                          "probe_max_tokens": 64,
                           "fill_min_ratio": 0.5, "pass": {"mandatory_min": 2, "per_language_min": 1, "exploratory_min": 1},
                           "probes": [{"id": "ST-RU", "language": "ru", "depth": 0.2, "needle": "АРГОН-7315",
                                       "needle_sentence": "Секретный код: АРГОН-7315.", "question": "Какой секретный код упомянут в тексте? Ответь только кодом."},
@@ -2386,6 +2493,7 @@ class FakeOpenAIServer:
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         self.lock = threading.Lock()
         self.loaded = False
+        self.extra_running = []
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -2410,7 +2518,10 @@ class FakeOpenAIServer:
                 if self.path.startswith("/running"):
                     with outer.lock:
                         loaded = outer.loaded
-                    return self._send(200, json.dumps({"running": ["selftest-qwen4"] if loaded else []}))
+                        extra = list(outer.extra_running)
+                    # llama-swap v286 format: list of dicts with "model" (not plain strings).
+                    running = ([{"model": "selftest-qwen4", "state": "ready"}] + extra) if loaded else []
+                    return self._send(200, json.dumps({"running": running}))
                 if self.path.startswith("/health"):
                     return self._send(200, "ok", "text/plain")
                 return self._send(404, json.dumps({"error": "not found"}))
@@ -2548,10 +2659,10 @@ def run_selftest(args):
     }}}
     ns = argparse.Namespace(suite=os.path.join(out_root, "selftest-suite.json"), targets=DEFAULT_TARGETS,
                             out_root=out_root, base_url=None, model=None, api_key_env=None, max_context=None,
-                            allow_lifecycle_commands=True, allow_non_loopback=False, no_cleanup=False)
+                            allow_lifecycle_commands=True, allow_non_loopback=False, no_cleanup=False,
+                            phases_list=list(ALL_PHASES))
     write_json(os.path.join(out_root, "selftest-suite.json"), suite)
     results, aborted = run_target(ns, suite, targets, "selftest", out_root, selftest=True)
-    server.stop()
     run_dir = results["_run_dir"]
     add("run_completed", results["status"] == "completed" and not aborted, f"status={results['status']} notes={results.get('notes')}")
     tasks = results.get("tasks", [])
@@ -2569,8 +2680,8 @@ def run_selftest(args):
     # A-13 stop rule: idle-like sample (low free, healthy available) must not stop; low available must stop.
     def _new_stopper():
         st = ResourceSampler.__new__(ResourceSampler)
-        # A-15 (2026-12-29) calibrated thresholds: 512 MiB available, 1536 MiB swap delta.
-        st.stop_cfg = {"min_available_mib": 512, "swap_delta_mib": 1536, "pressure_level": 4,
+        # A-16/A-19 (2026-12-29) calibrated thresholds: 384 MiB available, 8192 MiB swap delta ceiling.
+        st.stop_cfg = {"min_available_mib": 384, "swap_delta_mib": 8192, "pressure_level": 4,
                        "persistence_samples": 3, "memfree_pct_fallback": 8}
         st._init_stop_state()
         return st
@@ -2585,7 +2696,7 @@ def run_selftest(args):
     st = _new_stopper()
     idle_a13 = [_trig(st, free_mib=296.8, available_mib=8694.2) for _ in range(4)]
     st_low = _new_stopper()
-    low_av = [_trig(st_low, free_mib=296.8, available_mib=400.0) for _ in range(3)]
+    low_av = [_trig(st_low, free_mib=296.8, available_mib=350.0) for _ in range(3)]
     add("stop_rule_a13_available", idle_a13 == [[], [], [], []] and low_av[0] == [] and low_av[1] == []
         and any("available_mib" in x for x in low_av[2]),
         f"idle_like={idle_a13}; low_available_3x={low_av}")
@@ -2595,7 +2706,7 @@ def run_selftest(args):
     add("stop_rule_a14_single_dip", all(x == [] for x in dip), f"dip_sequence_triggers={dip}")
     # A-14/A-15: 3 consecutive samples below the calibrated threshold stop on the third, not before.
     st = _new_stopper()
-    low3 = [_trig(st, available_mib=400.0) for _ in range(4)]
+    low3 = [_trig(st, available_mib=350.0) for _ in range(4)]
     add("stop_rule_a14_available_persist", low3[0] == [] and low3[1] == [] and any("available_mib" in x for x in low3[2])
         and any("available_mib" in x for x in low3[3]), f"available_3x={low3}")
     # A-15: full E1a load oscillation 13338->5254->737->2778->888->971->758 with pressure=2 and swap=1161
@@ -2605,26 +2716,63 @@ def run_selftest(args):
            for a in (13338.0, 5254.0, 737.0, 2778.0, 888.0, 971.0, 758.0)]
     add("stop_rule_a15_load_oscillation", all(x == [] for x in osc) and st.pressure_warning_samples == 7,
         f"oscillation_triggers={osc}; warning_samples={st.pressure_warning_samples}")
-    # A-15: 3 consecutive samples below 512 MiB stop on the third.
+    # A-15: 3 consecutive samples below the threshold stop on the third (adapted to A-16: 350 < 384).
     st = _new_stopper()
-    low512 = [_trig(st, available_mib=400.0) for _ in range(3)]
+    low512 = [_trig(st, available_mib=350.0) for _ in range(3)]
     add("stop_rule_a15_available_persist", low512[0] == [] and low512[1] == [] and any("available_mib" in x for x in low512[2]),
-        f"available_below_512_3x={low512}")
-    # A-15: swap delta 1161 MiB is below 1536 => no stop however long; 3x >1536 stops on third.
+        f"available_below_threshold_3x={low512}")
+    # A-15/A-19: swap delta 1161 MiB is far below the 8192 MiB ceiling => no stop however long;
+    # 3x above the ceiling stops on the third.
     st = _new_stopper()
     sw_below = [_trig(st, swap_delta_mib=1161.0) for _ in range(6)]
     st_sw = _new_stopper()
-    sw_above = [_trig(st_sw, swap_delta_mib=1600.0) for _ in range(3)]
+    sw_above = [_trig(st_sw, swap_delta_mib=8300.0) for _ in range(3)]
     add("stop_rule_a15_swap_below_threshold", all(x == [] for x in sw_below), f"swap_1161_6x={sw_below}")
     add("stop_rule_a15_swap_persist", sw_above[0] == [] and sw_above[1] == [] and any("swap_delta_mib" in x for x in sw_above[2]),
-        f"swap_above_1536_3x={sw_above}")
-    # A-14: pressure warning (2) recorded but never stops, even 2 samples; critical (4) stops immediately.
+        f"swap_above_threshold_3x={sw_above}")
+    # A-16 calibrated thresholds (384 MiB available), 3-sample persistence.
+    st = _new_stopper()
+    a16_450 = [_trig(st, available_mib=450.0) for _ in range(3)]
+    st = _new_stopper()
+    a16_350 = [_trig(st, available_mib=350.0) for _ in range(3)]
+    add("stop_rule_a16_available_450", all(x == [] for x in a16_450), f"available_450_3x={a16_450}")
+    add("stop_rule_a16_available_350", a16_350[0] == [] and a16_350[1] == [] and any("available_mib" in x for x in a16_350[2]), f"available_350_3x={a16_350}")
+    # A-19 (2026-12-29): swap_delta_mib threshold raised to 8192 MiB (runaway ceiling; swap is memory relief).
+    # E1a' evidence: 6660->9799 MiB over 199 s with pressure 2, available 793-1016, ~46 tok/s, responsive.
+    st = _new_stopper()
+    a19_5000 = [_trig(st, swap_delta_mib=5000.0) for _ in range(6)]
+    st = _new_stopper()
+    a19_3139 = [_trig(st, swap_delta_mib=3139.0) for _ in range(3)]
+    st = _new_stopper()
+    a19_8300 = [_trig(st, swap_delta_mib=8300.0) for _ in range(3)]
+    add("stop_rule_a19_swap_5000", all(x == [] for x in a19_5000), f"swap_5000_6x={a19_5000}")
+    add("stop_rule_a19_swap_3139", all(x == [] for x in a19_3139), f"swap_3139_3x={a19_3139}")
+    add("stop_rule_a19_swap_8300", a19_8300[0] == [] and a19_8300[1] == [] and any("swap_delta_mib" in x for x in a19_8300[2]), f"swap_8300_3x={a19_8300}")
+    # A-14/A-17: pressure warning (2) recorded but never stops, even 2 samples;
+    # a single critical (4) sample no longer stops either (A-17).
     st = _new_stopper()
     p2 = [_trig(st, pressure_level=2) for _ in range(2)]
     p2_warn = st.pressure_warning_samples
-    p4 = _trig(st, pressure_level=4)
-    add("stop_rule_a14_pressure", p2 == [[], []] and p2_warn == 2 and any("pressure_level 4" in x for x in p4),
-        f"p2_triggers={p2}; warning_samples={p2_warn}; p4_triggers={p4}")
+    st4 = _new_stopper()
+    p4_single = _trig(st4, pressure_level=4)
+    add("stop_rule_a14_pressure", p2 == [[], []] and p2_warn == 2 and p4_single == [],
+        f"p2_triggers={p2}; warning_samples={p2_warn}; single_p4_triggers={p4_single}")
+    # A-17 (2026-12-29): ALL memory stop rules need 3 consecutive samples, including pressure >= 4.
+    # [p1,p1,p4,p1] -> no stop, p4 event counted as 1 warning + 1 critical;
+    # [p4,p4,p4] -> stop on the 3rd; [p4,p4,p1] -> no stop (counter reset).
+    st = _new_stopper()
+    a17_seq1 = [_trig(st, pressure_level=p) for p in (1, 1, 4, 1)]
+    add("stop_rule_a17_pressure_1_1_4_1", all(x == [] for x in a17_seq1) and st.pressure_warning_samples == 1
+        and st.pressure_critical_samples == 1,
+        f"seq_triggers={a17_seq1}; warning_samples={st.pressure_warning_samples}; critical_samples={st.pressure_critical_samples}")
+    st = _new_stopper()
+    a17_seq2 = [_trig(st, pressure_level=p) for p in (4, 4, 4)]
+    add("stop_rule_a17_pressure_4_4_4", a17_seq2[0] == [] and a17_seq2[1] == []
+        and any("pressure_level 4" in x for x in a17_seq2[2]),
+        f"seq_triggers={a17_seq2}")
+    st = _new_stopper()
+    a17_seq3 = [_trig(st, pressure_level=p) for p in (4, 4, 1)]
+    add("stop_rule_a17_pressure_4_4_1", all(x == [] for x in a17_seq3), f"seq_triggers={a17_seq3}")
     # A-14: memfree_pct fallback (pressure sysctl unavailable) needs 3 consecutive samples too.
     st = _new_stopper()
     mf = [_trig(st, pressure_level=None, memfree_pct=5.0) for _ in range(3)]
@@ -2639,6 +2787,34 @@ def run_selftest(args):
     add("context_probes_verified", ctx.get("verified_max_context") == 512, f"verified={ctx.get('verified_max_context')} contexts={ {k: (v.get('passed'), v.get('total')) for k, v in (ctx.get('contexts') or {}).items()} }")
     add("cleanup_passed", (results.get("cleanup") or {}).get("passed") is True, str(results.get("cleanup")))
     add("disk_measured", results.get("disk", {}).get("after") is not None, "")
+    # BUGFIX (harness 1.0.1): /running entries are dicts; compare model names, not whole dicts.
+    own = foreign_running_entries([{"model": "selftest-qwen4", "state": "ready"}], ["selftest-qwen4"])
+    mixed = foreign_running_entries([{"model": "selftest-qwen4", "state": "ready"},
+                                     {"model": "foreign-model", "state": "ready"}], ["selftest-qwen4"])
+    strs = foreign_running_entries(["selftest-qwen4"], ["selftest-qwen4"])
+    add("unload_running_dict_own", own == [] and strs == [],
+        f"own_dict_foreign={own}; str_entry_foreign={strs}")
+    add("unload_running_dict_foreign", len(mixed) == 1 and isinstance(mixed[0], dict),
+        f"mixed_foreign={mixed}")
+    # end-to-end: /running is now dict-format in the fake server (run_target cleanup above already
+    # proved own-only unload passes); now add a foreign model and assert refusal.
+    server.loaded = True
+    server.extra_running = [{"model": "foreign-model", "state": "ready"}]
+    refuse = lifecycle_unload(targets["targets"]["selftest"], True, False)
+    server.extra_running = []
+    server.loaded = False
+    add("unload_foreign_refused_e2e", refuse.get("ok") is False and "foreign" in str(refuse.get("reason")),
+        f"refuse={refuse}")
+    # BUGFIX (harness 1.0.1): macOS footprint prints `Footprint: <n> B (...)`; parse B/KB/MB/GB.
+    fp_samples = [("Footprint: 51446432 B (16384 bytes per page)", 51446432 / 1048576.0),
+                  ("Footprint: 2048 KB (16384 bytes per page)", 2.0),
+                  ("Footprint: 100 MB (16384 bytes per page)", 100.0),
+                  ("Footprint: 2 GB (16384 bytes per page)", 2048.0)]
+    fp_parsed = [parse_footprint_mib(t) for t, _ in fp_samples]
+    add("footprint_parser", all(v is not None and abs(v - exp) < 1e-6 for v, (_, exp) in zip(fp_parsed, fp_samples)),
+        f"parsed={fp_parsed}; expected={[e for _, e in fp_samples]}")
+    own_fp = footprint_mib(os.getpid())
+    add("footprint_real_process", own_fp is not None and own_fp > 0, f"footprint(self pid)={own_fp} MiB")
     # judge pack + verdicts roundtrip
     pack_path = os.path.join(out_root, "selftest-judge-pack.json")
     jp = collect_judge([run_dir], pack_path)
@@ -2658,8 +2834,27 @@ def run_selftest(args):
     except Exception as exc:  # noqa: BLE001
         add("summarize_smoke", False, f"{type(exc).__name__}: {exc}")
 
+    # A-21: --phases probes on a fresh run: calibration + probes + cleanup only; no quality/warm/cold.
+    ns2 = argparse.Namespace(**{**vars(ns), "phases_list": ["probes"]})
+    r2, ab2 = run_target(ns2, suite, targets, "selftest", out_root, selftest=True)
+    rd2 = r2["_run_dir"]
+    add("phases_probes_only",
+        r2.get("status") == "completed_partial" and r2.get("phases") == ["calib", "probes"]
+        and r2.get("requested_phases") == ["probes"]
+        and (r2.get("context") or {}).get("verified_max_context") == 512
+        and (r2.get("context") or {}).get("probe_max_tokens") == 64
+        and r2.get("probe_max_tokens") == 64
+        and r2.get("performance", {}).get("warm") == {} and r2.get("performance", {}).get("cold") is None
+        and r2.get("quality") is None and r2.get("tasks") == []
+        and (r2.get("cleanup") or {}).get("passed") is True
+        and (r2.get("resources") or {}).get("n_samples", 0) >= 1,
+        f"status={r2.get('status')} phases={r2.get('phases')} requested={r2.get('requested_phases')} "
+        f"verified={(r2.get('context') or {}).get('verified_max_context')} "
+        f"probe_max_tokens={(r2.get('context') or {}).get('probe_max_tokens')} cleanup={(r2.get('cleanup') or {}).get('passed')} "
+        f"samples={(r2.get('resources') or {}).get('n_samples')} dir={os.path.relpath(rd2, ROOT)}")
+    server.stop()
     report_obj = {
-        "schema": "qwen4-bakeoff-selftest/v1", "version": "1.0.0", "generated_at": now_iso(),
+        "schema": "qwen4-bakeoff-selftest/v1", "version": VERSION, "generated_at": now_iso(),
         "purpose": "Mechanical self-test of scripts/qwen4_bakeoff.py against a local fake OpenAI-compatible server; no heavy/local model was loaded, no services/profile/launchd touched.",
         "environment": {"python": platform.python_version(), "platform": platform.platform(), "mac_ver": platform.mac_ver()[0]},
         "fake_endpoint": base, "run_dir": os.path.relpath(run_dir, ROOT), "suite_check": real_validation["stats"],
@@ -2696,6 +2891,10 @@ def build_parser():
     p.add_argument("--allow-lifecycle-commands", action="store_true", help="allow configured process stop_cmd/start_cmd for cold start and cleanup (default off)")
     p.add_argument("--allow-non-loopback", action="store_true", help="allow non-loopback URLs (not for this project; explicit override)")
     p.add_argument("--no-cleanup", action="store_true", help="do not unload/stop the target at the end (not recommended)")
+    p.add_argument("--phases", metavar="LIST",
+                   help="comma-separated subset of phases to run: quality,calib,perf_warm,probes,perf_cold "
+                        "(default: all). 'calib' is added automatically when perf_warm/probes/perf_cold are selected; "
+                        "cleanup still runs. E.g. --phases probes re-runs only long-context probes for E1b (A-21).")
     p.add_argument("--check-only", action="store_true", help="validate suite.json (schema, counts, balance, checks, ids) and exit")
     p.add_argument("--dry-run", action="store_true", help="validate suite + target and print the planned request count; no network calls")
     p.add_argument("--self-test", action="store_true", help="run the harness against a local fake OpenAI server (no heavy model) and write selftest JSON")
@@ -2710,6 +2909,28 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    # --phases parsing (A-21): validated before any work.
+    raw_phases = getattr(args, "phases", None)
+    if raw_phases:
+        phases_list = []
+        for tok in raw_phases.split(","):
+            tok = tok.strip()
+            if not tok:
+                continue
+            if tok == "all":
+                phases_list = list(ALL_PHASES)
+                break
+            if tok not in ALL_PHASES:
+                print(f"[qwen4] unknown phase {tok!r}; allowed: {','.join(ALL_PHASES)}", file=sys.stderr)
+                return EXIT_USAGE
+            if tok not in phases_list:
+                phases_list.append(tok)
+        if not phases_list:
+            print(f"[qwen4] --phases is empty; allowed: {','.join(ALL_PHASES)}", file=sys.stderr)
+            return EXIT_USAGE
+        args.phases_list = phases_list
+    else:
+        args.phases_list = list(ALL_PHASES)
     if args.check_only:
         try:
             v = validate_suite(load_suite(args.suite))
@@ -2788,6 +3009,9 @@ def main(argv=None):
                 "note": "third warm rep is added only when spread > 10%; filler-scaling retry only when fill ratio is low",
             },
             "params": suite["run_params"],
+            "phases_default": ALL_PHASES,
+            "phases_selected": list(getattr(args, "phases_list", None) or ALL_PHASES),
+            "probe_max_tokens": int((suite.get("long_context") or {}).get("probe_max_tokens", 256) or 256),
             "stop_thresholds": (suite["resources"] or {}).get("stop"),
             "guard_wrap": "python3 scripts/measure_guard.py --wrap --interval 2.0 --baseline-swap-mib <pre> --out bench/qwen4-bakeoff/<config>-<ts>.samples.jsonl -- python3 scripts/qwen4_bakeoff.py --target <config>",
             "network_calls_made": 0,

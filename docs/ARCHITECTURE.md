@@ -1,6 +1,6 @@
 # ARCHITECTURE — dsh-myLocalGovernor
 
-**Статус:** целевая архитектура; план v1.1 утверждён 2026-12-29; M0, не реализовано.
+**Статус:** целевая архитектура; план v1.1 утверждён 2026-12-29; Qwen4 bake-off выполнен (рекомендация E1b, AP-08 ожидает решения); M0, не реализовано.
 **Назначение:** показать шов governor-first контура, данные и причины решения; подробности и открытые вопросы — в [главе 02](local-llm/02-architecture.md).
 **Обновлён:** 2026-12-29.
 
@@ -24,7 +24,7 @@ flowchart LR
 - **Unix-сокет** `~/.dsh/local-llm/daemon.sock` (`0600`, каталог `0700`): legacy-операции, аренды, status и admin.
 - **Lease scheduler** — очередь, RAM и Metal, горячие наборы, защита `active`/`job`, TTL; таймеры движков — только страховка.
 - **Каталог и роли** — реестр `engine|id` и одна карта ролей у governor; клиент передаёт роль, а не модель.
-- **Адаптеры** — llama-swap (llama.cpp + Fermion-runner), Ollama, LM Studio. Strata-Metal (E1b) и LiteRT-LM (E1c) — кандидаты Qwen4 bake-off: скачивание/установка разрешены (AP-01/02/03), измерения покрыты протоколом v1.1.3 и guard E1-H; экспозиция в DSH, MLX, нативный Fermion и rerank — gated M8.
+- **Адаптеры** — llama-swap (llama.cpp + Fermion-runner), Ollama, LM Studio. Qwen4 bake-off выполнен: рекомендован **E1b** (GSQ-RCO IQ3_XXS + Strata-Metal, 262 144); AP-08 ожидает решения, E1b в DSH не экспонирован. Strata-Metal/LiteRT-LM — gated-кандидаты; экспозиция в DSH, MLX, нативный Fermion и rerank — gated M8.
 
 ## Данные
 
@@ -53,4 +53,4 @@ flowchart LR
 
 ## Сейчас не реализовано
 
-Нет governor, плагина, сокета, HTTP `/v1`, адаптеров, UI, тестов кода и установщика. Нет версии и манифеста; `version-tag.yml` появится вместе с ними. Для Qwen4 bake-off есть тест-дизайн, `bench/qwen4-suite/` и harness `scripts/qwen4_bakeoff.py`; прогонов качества и результатов ещё нет. Решения — в [журнале решений](decision-log.md), дорожная карта — в [главе 04](local-llm/04-roadmap.md).
+Нет governor, плагина, сокета, HTTP `/v1`, адаптеров, UI, тестов кода и установщика. Нет версии и манифеста; `version-tag.yml` появится вместе с ними. Qwen4 bake-off выполнен 2026-12-29: E1b — единственная конфигурация, прошедшая все гейты (Quality 96.61, Speed 74.65, verified 262 144, peak 16.88 GiB, Total 84.98); рекомендация lead, AP-08 ожидает решения пользователя. Сырые артефакты прогонов в репозиторий не входят. Решения — в [журнале решений](decision-log.md), дорожная карта — в [главе 04](local-llm/04-roadmap.md).

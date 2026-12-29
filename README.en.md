@@ -23,6 +23,7 @@ A governor-first local LLM runtime for DSH on macOS: one owner of model residenc
 | Data | state in `~/.dsh/local-llm/`; engines are llama-swap, Ollama and LM Studio; cloud providers stay outside the contour |
 | Ports | `127.0.0.1` only: governor 8790 (dev) / 8080 (after cutover), llama-swap 8081, Ollama 11434, LM Studio 1234 |
 | Version | no manifest yet; a release, a tag and `version-tag.yml` appear only after the first owner acceptance |
+| Qwen4 bake-off | completed 2026-12-29: E1b recommended (GSQ-RCO IQ3_XXS + Strata-Metal, 262 144; Quality 96.61, Total 84.98); AP-08 pending; not exposed in DSH |
 
 ## Features
 
@@ -35,7 +36,7 @@ Target behaviour from the plan; none of these items is implemented or verified a
 | Memory admission | `usable = min(RAM − base − margin, Metal − margin)`; one heavy model at a time; after load the prediction is compared with actuals | unmeasured configurations are fail-closed |
 | Roles and hot sets | the client asks for a role; the governor picks the model, engine and placement; fallback returns `selected_model` | the hot-set reserve is protected, other `warm` models are evictable |
 | API kinds | chat over HTTP `/v1`; decision, embedding and rerank over a Unix socket | decision and embedding are not exposed to DSH |
-| Engine adapters | llama-swap (llama.cpp and Fermion-runner), Ollama, LM Studio | Strata-Metal and LiteRT-LM are Qwen4 bake-off candidates (AP-01/02/03 granted); DSH exposure, MLX, native Fermion and rerank are gated M8 |
+| Engine adapters | llama-swap (llama.cpp and Fermion-runner), Ollama, LM Studio | Qwen4: E1b (Strata-Metal) recommended, AP-08 pending; DSH exposure, MLX, native Fermion and rerank are gated M8 |
 | Secure by default | loopback and Unix socket, state directory `0700`, socket and admin token `0600`, separate chat/admin tokens, JSON ≤ 2 MiB | request bodies, images, headers and secrets are never logged |
 | Observability | `/health`, `/status`, a JSONL journal of leases and consumers | no request bodies and no token values |
 | Zero-downtime migration | a two-phase cutover while the old bridge is alive; rollback removes only our own insert | external clients are never killed; foreign loads are only displayed |
@@ -96,7 +97,7 @@ python3 scripts/qwen4_suite_check.py     # suite check: 32 tasks
 bash scripts/verify.sh                  # all of the above: verify: OK
 ```
 
-CI — [`.github/workflows/ci.yml`](.github/workflows/ci.yml): secret scan, internal-name scan, documentation checks (required files, links, plan block markers, language switch). Release gates are the repository-formatting standard checklist (§9, an internal workspace document). The agent procedure is in [`AGENTS.md`](AGENTS.md); the document map is in [`docs/README.md`](docs/README.md). Qwen4 bake-off: test design v1.1, suite and harness are in the repository; no quality runs or results yet.
+CI — [`.github/workflows/ci.yml`](.github/workflows/ci.yml): secret scan, internal-name scan, documentation checks (required files, links, plan block markers, language switch). Release gates are the repository-formatting standard checklist (§9, an internal workspace document). The agent procedure is in [`AGENTS.md`](AGENTS.md); the document map is in [`docs/README.md`](docs/README.md). Qwen4 bake-off is complete: the report, verifier memo and runbook are in `docs/`; E1b is recommended and AP-08 is pending; raw artefacts are not in the repository.
 
 ## Releases
 
@@ -106,8 +107,8 @@ There are no releases or tags yet: a version number, a tag and a GitHub Release 
 
 ## Limitations
 
-- Not working software: the product is not implemented; the repository holds only documents, protocols, the bake-off test suite and harness, and documentation checks; there is no installer, plugin or daemon.
-- There are no Qwen4 bake-off quality results yet; memory and speed numbers in the plan are estimates or individual historical observations and are marked as such in the text.
+- Not working software: the product is not implemented; the repository holds only documents, protocols, the test suite, harness and Qwen4 bake-off report, and documentation checks; there is no installer, plugin or daemon.
+- Memory and speed numbers in the plan are estimates or individual historical observations marked as such in the text; measured bake-off results are in the report, with AP-08 pending.
 - The target platform is macOS 14+ on Apple Silicon with 24 GB; Linux, Windows and other memory sizes have not been verified.
 - An external client, including a direct call to llama-swap `:8081`, can evict a model; the `active` guarantee applies only inside the governor perimeter.
 - A 1M context, two heavy models at once and unmeasured hot sets on 24 GB are not promised; unmeasured configurations are rejected until calibration.

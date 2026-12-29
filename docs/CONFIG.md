@@ -1,6 +1,6 @@
 # CONFIG — dsh-myLocalGovernor
 
-**Статус:** целевые параметры плана v1.1 (утверждён 2026-12-29); M0, не реализовано.
+**Статус:** целевые параметры плана v1.1 (утверждён 2026-12-29) и протокола Qwen4 bake-off v1.2; M0, не реализовано.
 **Назначение:** собрать в одном месте параметры, значения которых уже зафиксированы планом; подробности и открытые решения — в [главе 02](local-llm/02-architecture.md) и [журнале решений](decision-log.md).
 **Обновлён:** 2026-12-29.
 
@@ -64,9 +64,9 @@
 | Внешний `:8081` | может вытеснять модель governor | изоляция порта — только по выбору пользователя; граница видима |
 | Архив проигравших Qwen | `/Volumes/120`, если влезает (37 GiB свободно) | удаление — только отдельным «да» (AP-04) |
 
-## Bake-off и stop-правила (протокол v1.1.3)
+## Bake-off и stop-правила (протокол v1.2, поправки A-13…A-21)
 
-Это параметры протокола и harness; живых прогонов качества ещё нет. Guard `scripts/measure_guard.py` остаётся внутренним артефактом проекта и в репозиторий не входит.
+Прогоны Qwen4 bake-off выполнены 2026-12-29; результаты и рекомендация E1b — в [`qwen4-bakeoff-report.md`](qwen4-bakeoff-report.md), решение AP-08 ожидает пользователя. Guard `scripts/measure_guard.py` остаётся внутренним артефактом проекта и в репозиторий не входит.
 
 | Параметр | Значение | Смысл |
 |---|---|---|
@@ -74,10 +74,12 @@
 | Targets | `bench/qwen4-suite/targets.json` | три конфигурации Qwen4-35B-A3B: E1a текущая, E1b Strata, E1c LiteRT |
 | Harness | `scripts/qwen4_bakeoff.py` | stdlib; только loopback по умолчанию; `--check-only`, `--dry-run`, `--self-test`, прогон и судейство |
 | Проверка suite | `scripts/qwen4_suite_check.py` | схема, 32 задачи, баланс RU/EN, рубрики, probes, scoring |
-| `available_mib` stop | `< 512 MiB`, 3 последовательных сэмпла (A-13/A-15) | `free_mib` — только диагностика |
-| `swap_delta_mib` stop | `> 1536 MiB` от baseline окна, 3 последовательных (A-15) | одиночное превышение записывается |
-| `memory_pressure` | уровень ≥ 4 (critical) — немедленный STOP; 2 (warning) записывается (A-14) | fallback `memfree_pct < 8%` — 3 последовательных |
+| `available_mib` stop | `< 384 MiB`, 3 последовательных сэмпла (A-13/A-15/A-16/A-19) | `free_mib` — только диагностика |
+| `swap_delta_mib` stop | `> 8192 MiB` от baseline окна, 3 последовательных (A-19) | обычный рост swap — снятие давления, не утечка; одиночное превышение записывается |
+| `memory_pressure` | уровень ≥ 4 (critical) — STOP после 3 последовательных сэмплов (A-17); level 2/4 фиксируются | fallback `memfree_pct < 8%` — 3 последовательных |
 | `stop_persistence` | 3 (min 1) | one-heavy, foreign-heavy и preflight — немедленно |
+| `long_context.probe_max_tokens` | 256 (A-21; было 32) | reasoning-ответ на 32 токенах обрезал needle; записывается в results |
+| `--phases` | `quality,calib,perf_warm,probes,perf_cold` (default all) | `--phases probes` перезапускает только калибровку и probes; `completed_partial` |
 | Ожидаемые порты | Strata-Metal `:10101`, LiteRT-LM `:9379` (конфигурируются) | `--expected-port`/config; любой listening-порт PID фиксируется |
 | Контексты | 4K / 32K / 262K обязательны; 512K / 1M exploratory | cold start на 32K × 2 цикла; только verified max context в scoring |
 

@@ -20,6 +20,10 @@
 - Протокол замеров v1.1.3: E1-H и поправки A-13/A-14/A-15 (available RAM <512 MiB и swap >1536 MiB — 3 сэмпла, pressure critical — сразу, warning пишется, фильтр ложных heavy-процессов).
 - Документ `docs/engine-eval-new-candidates-2026-12-29.md`: движки для MiMo-V2.6-Distill-Qwen-9B и d1-omni:600m (E4).
 - `scripts/verify.sh` и CI дополнительно проверяют Qwen4 suite; `.gitignore` закрывает результаты bake-off, ответы, judge-пакеты и guard-логи.
+- Результаты Qwen4 bake-off (2026-12-29): отчёт `docs/qwen4-bakeoff-report.md`, мемо независимой проверки `docs/qwen4-bakeoff-verification-2026-12-29.md` (CONFIRMED WITH CAVEATS) и runbook `docs/qwen4-bakeoff-runbook-2026-12-29.md`. Рекомендация — **E1b** (GSQ-RCO IQ3_XXS + Strata-Metal, 262 144): Quality 96.61, Speed 74.65, verified 262 144, peak 16.88 GiB, reliability 100, Total 84.98; E1a as-is — Metal OOM, E1a' (MTP off) — STOP по памяти на 262K-пробах, E1c — прервана (медленный prefill). **AP-08 ожидает решения пользователя**; файлы не удалялись и не переносились, прод-конфиг/DSH не менялись, Muse остаётся дефолтом.
+- Протокол Qwen4 bake-off v1.2 (2026-12-29): поправки A-13…A-21, финальные stop-пороги available <384 MiB и swap_delta >8192 MiB (3 последовательных сэмпла), pressure ≥4 — 3 сэмпла; `long_context.probe_max_tokens=256`; `--phases`; обновлённые блоки `bakeoff.*`.
+- Harness `scripts/qwen4_bakeoff.py` v1.0.2 (A-21), обновлённые `bench/qwen4-suite/suite.json` и `targets.json` (относительные пути lifecycle), `scripts/qwen4_report_matrix.py`, экспериментальные скрипты E1a' (MTP off), E1b и E1c; обновлён механический selftest.
+- `.gitignore` и `.github/workflows/ci.yml` расширены: результаты bake-off и guard-логи не публикуются; CI проверяет синтаксис новых Python/Shell-скриптов.
 
 ### Изменено
 
@@ -27,3 +31,4 @@
 - Внутренние пути, имя пользователя, персональные метки launchd и ссылки на непубликуемые артефакты воркспейса убраны или заменены нейтральными; техническое содержание сохранено.
 - README на трёх языках переведены на статус плана v1.1 (утверждён 2026-12-29) и упоминают тест-дизайн и harness bake-off.
 - В prompt задачи A-RU-02 набора Qwen4 слова с нежелательной служебной подстрокой заменены синонимами («ветряные турбины», «солнечные панели», «малые ГЭС»); смысл, числа и критерии оценки не изменились.
+- README, `docs/README.md`, `ARCHITECTURE.md`, `CONFIG.md`, `OPERATIONS.md` и журнал решений отражают результат bake-off: рекомендация E1b, ожидание AP-08, отсутствие экспозиции в DSH и обновлённые stop-правила.
