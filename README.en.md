@@ -17,7 +17,7 @@ A governor-first local LLM runtime for DSH on macOS: one owner of model residenc
 | Parameter | Value |
 |---|---|
 | State | plan / M0 (documents and protocols); no working software yet |
-| OS | macOS 14+ on Apple Silicon; target reference is 24 GB unified memory, verified on macOS 26.5.2 |
+| OS | macOS 14+ on Apple Silicon; target reference is 24 GB unified memory; documentation checks were run on macOS 26.5.2 |
 | DSH | Desktop 0.4.0-rc.1 (target; DSH is not required at stage M0) |
 | Runtime | Python 3.12 (planned; the documentation checks run on Python 3.11+) |
 | Data | state in `~/.dsh/local-llm/`; engines are llama-swap, Ollama and LM Studio; cloud providers stay outside the contour |

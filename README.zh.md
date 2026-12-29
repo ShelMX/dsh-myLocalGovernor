@@ -17,7 +17,7 @@
 | 参数 | 值 |
 |---|---|
 | 状态 | 计划 / M0（文档与协议）；尚无可用软件 |
-| 操作系统 | macOS 14+（Apple Silicon）；目标参考为 24 GB 统一内存，已在 macOS 26.5.2 上验证 |
+| 操作系统 | macOS 14+（Apple Silicon）；目标参考为 24 GB 统一内存；文档检查在 macOS 26.5.2 上运行 |
 | DSH | Desktop 0.4.0-rc.1（目标版本；M0 阶段不需要 DSH） |
 | 运行时 | Python 3.12（计划；文档检查在 Python 3.11+ 上运行） |
 | 数据 | 状态位于 `~/.dsh/local-llm/`；引擎为 llama-swap、Ollama 与 LM Studio；云提供商不在此范围内 |
